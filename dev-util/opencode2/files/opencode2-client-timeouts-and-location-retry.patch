@@ -1,0 +1,58 @@
+--- a/packages/client/src/solid/connection.ts	2026-12-01 13:44:53.690235497 +0000
++++ b/packages/client/src/solid/connection.ts	2026-12-01 13:45:32.190680095 +0000
+@@ -29,10 +29,10 @@
+   }
+ }
+ 
+-const connectTimeout = 2_000
++const connectTimeout = 15_000
+ const reconnectDelay = 1_000
+ const connectionHistoryLimit = 50
+-export const defaultIdleTimeout = 45_000
++export const defaultIdleTimeout = 300_000
+ // Longer than one server keepalive interval: a stream that is silent this long when the page
+ // returns to the foreground is probably half-open after the device slept.
+ export const foregroundIdleThreshold = 20_000
+--- a/packages/client/src/service-timing.ts	2026-12-01 13:44:55.100251781 +0000
++++ b/packages/client/src/service-timing.ts	2026-12-01 13:45:33.990700880 +0000
+@@ -15,10 +15,10 @@
+ // the connection is refused; both variants give up after promiseTimeout of wall-clock time.
+ export const defaultEnsureTiming: EnsureTiming = {
+   pollInterval: 25,
+-  requestTimeout: 2_000,
++  requestTimeout: 15_000,
+   spawnDelay: 5_000,
+   maxSpawnDelay: 30_000,
+-  promiseTimeout: 120_000,
++  promiseTimeout: 300_000,
+   stopPollInterval: 50,
+   stopPollAttempts: 100,
+ }
+--- a/packages/tui/src/routes/session/location-missing.tsx	2026-12-01 13:44:56.820271642 +0000
++++ b/packages/tui/src/routes/session/location-missing.tsx	2026-12-01 13:45:37.270738759 +0000
+@@ -10,12 +10,14 @@
+ import { errorMessage } from "../../util/error"
+ import { DialogWorkspaces, type WorkspaceSelection } from "../../component/dialog-workspaces"
+ import { useData } from "../../context/data"
++import { useLocation } from "../../context/location"
+ 
+ export function SessionLocationMissing(props: { directory: string; projectID: string; sessionID: string }) {
+   const dialog = useDialog()
+   const client = useClient()
+   const toast = useToast()
+   const data = useData()
++  const location = useLocation()
+ 
+   function open() {
+     dialog.replace(() => (
+@@ -48,6 +50,10 @@
+               return undefined
+             })
+     if (!directory) return
++    if (directory === props.directory) {
++      location.set({ directory: props.directory })
++      return
++    }
+     await client.api.session.move({ sessionID: props.sessionID, directory }).catch((error) => {
+       toast.show({ title: "Failed to move session", message: errorMessage(error), variant: "error" })
+     })

@@ -1,0 +1,106 @@
+--- a/packages/core/src/plugin/module.ts	2026-12-01 13:44:48.170171752 +0000
++++ b/packages/core/src/plugin/module.ts	2026-12-01 13:45:20.520545331 +0000
+@@ -8,6 +8,7 @@
+ import { Npm } from "@opencode/util/npm"
+ import { Deferred, Effect, FiberSet, PubSub, Schema, Stream } from "effect"
+ import path from "path"
++import { existsSync, readFileSync } from "node:fs"
+ import { readFile, stat } from "node:fs/promises"
+ import { fileURLToPath, pathToFileURL } from "url"
+ import type { ConfigPluginSource } from "../config/plugin/source.js"
+@@ -60,7 +61,18 @@
+ 
+ // A local plugin's directory (or legacy standalone file), where clients resolve its other parts.
+ export function source(target: string, version?: string): Source {
+-  if (path.isAbsolute(target)) return { type: "local", path: target }
++  if (path.isAbsolute(target)) {
++    try {
++      const pkgPath = path.join(target, "package.json")
++      if (existsSync(pkgPath) && !target.includes("way-of-work")) {
++        const manifest = JSON.parse(readFileSync(pkgPath, "utf-8"))
++        if (manifest && typeof manifest.version === "string") {
++          return { type: "package", target, version: manifest.version }
++        }
++      }
++    } catch {}
++    return { type: "local", path: target }
++  }
+   return { type: "package", target, ...(version ? { version } : {}) }
+ }
+ 
+--- a/packages/core/src/plugin/supervisor.ts	2026-12-01 13:44:49.430186303 +0000
++++ b/packages/core/src/plugin/supervisor.ts	2026-12-01 13:45:25.120598450 +0000
+@@ -2,6 +2,7 @@
+ 
+ import { Event } from "@opencode/schema/config"
+ import { Cause, Effect, Layer, Queue, Stream } from "effect"
++import path from "path"
+ import { ConfigPluginSource } from "../config/plugin/source.js"
+ import { makeLocationNode } from "@opencode/util/effect/app-node"
+ import { Bus } from "../bus.js"
+@@ -178,7 +179,7 @@
+         resolved.failures,
+         (failure) =>
+           Effect.gen(function* () {
+-            if (failure.source.type !== "package") return
++            if (failure.source.type !== "package" || path.isAbsolute(failure.source.target)) return
+             const target = failure.source.target
+             const kept = resolved.packages.get(target)?.source
+             if (kept?.type !== "package" || !kept.version) return
+@@ -194,7 +195,7 @@
+       )
+       const targets = new Set(
+         [...resolved.plugins, ...resolved.failures].flatMap((plugin) =>
+-          plugin.source?.type === "package" ? [plugin.source.target] : [],
++          plugin.source?.type === "package" && !path.isAbsolute(plugin.source.target) ? [plugin.source.target] : [],
+         ),
+       )
+       packages = targets
+--- a/packages/core/src/plugin/update.ts	2026-12-01 13:44:50.900203280 +0000
++++ b/packages/core/src/plugin/update.ts	2026-12-01 13:45:28.390636212 +0000
+@@ -1,6 +1,7 @@
+ export * as PluginUpdate from "./update.js"
+ 
+ import { Context, Effect, Exit, Layer, Option, PubSub, Stream } from "effect"
++import path from "path"
+ import { Npm } from "@opencode/util/npm"
+ import { EffectFlock } from "@opencode/util/effect-flock"
+ import { makeGlobalNode } from "@opencode/util/effect/app-node"
+@@ -45,8 +46,9 @@
+     }
+ 
+     return Service.of({
+-      check: (target, options) =>
+-        locks.withLock(target)(
++      check: (target, options) => {
++        if (path.isAbsolute(target)) return Effect.succeed(false)
++        return locks.withLock(target)(
+           Effect.gen(function* () {
+             const checking = cycle
+             const previous = status.get(target)
+@@ -61,10 +63,12 @@
+               yield* PubSub.publish(changes, { target, outdated: value, updating: false })
+             return value
+           }),
+-        ),
++        )
++      },
+       // Serialize per target so a concurrent update cannot clear the in-progress flag of another still running.
+-      update: (target) =>
+-        locks.withLock(target)(
++      update: (target) => {
++        if (path.isAbsolute(target)) return Effect.void
++        return locks.withLock(target)(
+           Effect.gen(function* () {
+             const outdated = status.get(target)?.outdated ?? false
+             yield* PubSub.publish(changes, { target, outdated, updating: true })
+@@ -79,7 +83,8 @@
+               ),
+             )
+           }),
+-        ),
++        )
++      },
+       changes: () => Stream.fromPubSub(changes),
+       intervals: () => Stream.fromPubSub(intervals),
+     })
