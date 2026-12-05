@@ -28,6 +28,11 @@ RDEPEND="
 		>=dev-python/httpx-0.28[${PYTHON_USEDEP}]
 		>=dev-python/pydantic-2.0[${PYTHON_USEDEP}]
 		>=dev-python/httpx-retries-0.5.0[${PYTHON_USEDEP}]
+		>=dev-python/pyjwt-2.8[${PYTHON_USEDEP}]
+		>=dev-python/defusedxml-0.7.1[${PYTHON_USEDEP}]
+		>=dev-python/mutagen-1.47.0[${PYTHON_USEDEP}]
+		>=dev-python/jinja2-3.1[${PYTHON_USEDEP}]
+		>=dev-python/cryptography-50.0.0[${PYTHON_USEDEP}]
 	')
 "
 BDEPEND="
@@ -71,6 +76,22 @@ src_install() {
 	fi
 }
 
+# Runs once per enabled implementation, on every install path.
+python_compile() {
+	# distutils-r1_python_compile must come first: the eclass phase hook
+	# dies if the wheel was not built by distutils-r1_python_compile.
+	distutils-r1_python_compile
+	# CLIPKG-01: RDEPEND must match the Requires-Dist metadata. This runs in
+	# the compile phase, not python_test(), because the package installs with
+	# USE=-test and python_test() then never runs (that is how 0.3.0 shipped
+	# with 6 of 11 runtime dependencies).
+	printf '%s\n' "${RDEPEND}" > "${T}/rdepend.txt"
+	"${PYTHON}" "${FILESDIR}/ebuild_deps.py" check \
+		--pyproject "${S}/pyproject.toml" \
+		--rdepend "${T}/rdepend.txt" \
+		|| die "RDEPEND does not match Requires-Dist"
+}
+
 python_test() {
 	# Run unit tests only; skip slow/integration/network/smoke markers.
 	# Override pyproject addopts (coverage + fail_under) and filterwarnings=error
@@ -80,6 +101,22 @@ python_test() {
 	# bug in @dataclass(frozen=True, slots=True) where assigning a
 	# non-existent field raises TypeError (from super().__setattr__) instead
 	# of FrozenInstanceError (subclass of AttributeError). Fixed in 3.13+.
+	#
+	# The import smoke below deliberately runs BEFORE the epytest marker
+	# filter: it is an inline interpreter invocation, not a pytest item, so
+	# the marker expression cannot deselect it. The RDEPEND parity check lives
+	# in python_compile() instead, because this phase does not run with
+	# USE=-test.
+	#
+	# Import smoke. The 0.3.0 defect was an import-time
+	# ModuleNotFoundError, so prove the CLI and audiobookshelf entry modules
+	# import. Inline rather than a pytest module: the v0.3.0 archive carries
+	# no such test file. BOOKDOCTOR_STATE_ROOT keeps dedupe.py's
+	# import-time state_dir() inside ${T} instead of the build tree.
+	BOOKDOCTOR_STATE_ROOT="${T}/state" \
+		"${EPYTHON}" -c 'import bookdoctor.cli, bookdoctor.audiobookshelf' \
+		|| die "import smoke test failed"
+
 	local deselect=()
 	if [[ ${EPYTHON} == python3.12 ]]; then
 		deselect+=(
@@ -97,10 +134,37 @@ python_test() {
 		|| die "tests failed"
 }
 
+# Non-fatal per-target runtime-dependency probe, run once per enabled Python
+# implementation through python_foreach_impl (which exports PYTHON, the
+# interpreter path, for each target).
+#
+# The probe itself never dies: a failing import only warns. (The surrounding
+# python_targets iteration is still subject to the usual eclass validation.)
+# Aborting instead would only record a broken install as a failed merge, since
+# a failing pkg_postinst cannot uninstall the package or roll back the merge.
+# The normative gates are python_compile() (RDEPEND parity) and python_test()
+# (import smoke).
+#
+# It deliberately does not run `bookdoctor --help`: the installed layout
+# additionally requires $BOOKDOCTOR_STATE_ROOT because of a separate
+# RepoRootNotFoundError (bookdoctor/paths.py), and this probe must test the
+# dependency contract, not that unrelated defect.
+_bookdoctor_postinst_probe() {
+	local out
+	if ! out=$( "${PYTHON}" -c 'import mutagen, jinja2, jwt, defusedxml, cryptography, bookdoctor.tag_editor' 2>&1 ); then
+		ewarn "bookdoctor[${EPYTHON}]: runtime dependency import probe FAILED"
+		ewarn "${out##*$'\n'}"
+		ewarn "The merge is unaffected; the warning clears once the missing"
+		ewarn "packages are installed and =app-misc/book-doctor-0.3.0-r1 is re-emerged."
+	fi
+}
+
 pkg_postinst() {
 	elog "book-doctor ships a config example at /etc/bookdoctor/config.toml.example"
 	elog "Copy it to /etc/bookdoctor/config.toml to customise behaviour."
 	elog ""
 	elog "Optional runtime features:"
 	optfeature "Calibre backend (ebook library management)" app-text/calibre
+
+	python_foreach_impl _bookdoctor_postinst_probe
 }
