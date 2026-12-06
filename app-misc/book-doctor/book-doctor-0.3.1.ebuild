@@ -110,8 +110,11 @@ python_test() {
 	#
 	# Import smoke. The 0.3.0 defect was an import-time
 	# ModuleNotFoundError, so prove the CLI and audiobookshelf entry modules
-	# import. Inline rather than a pytest module: the v0.3.0 archive carries
-	# no such test file. BOOKDOCTOR_STATE_ROOT keeps dedupe.py's
+	# import. Inline rather than a pytest module: it is a second, independent
+	# gate that does not depend on pytest collection, so it still runs when the
+	# marker filter would deselect it or a collection error would abort the
+	# suite. v0.3.1 additionally ships an equivalent archived test
+	# (tests/test_import_smoke.py). BOOKDOCTOR_STATE_ROOT keeps dedupe.py's
 	# import-time state_dir() inside ${T} instead of the build tree.
 	BOOKDOCTOR_STATE_ROOT="${T}/state" \
 		"${EPYTHON}" -c 'import bookdoctor.cli, bookdoctor.audiobookshelf' \
@@ -155,7 +158,7 @@ _bookdoctor_postinst_probe() {
 		ewarn "bookdoctor[${EPYTHON}]: runtime dependency import probe FAILED"
 		ewarn "${out##*$'\n'}"
 		ewarn "The merge is unaffected; the warning clears once the missing"
-		ewarn "packages are installed and =app-misc/book-doctor-0.3.0-r1 is re-emerged."
+		ewarn "packages are installed and =app-misc/${PF} is re-emerged."
 	fi
 }
 
