@@ -2,7 +2,16 @@
 <!DOCTYPE pkgmetadata SYSTEM "https://www.gentoo.org/dtd/metadata.dtd">
 <pkgmetadata>
 	<maintainer type="person">
-		<email>haven@example.com</email>
+		<email>haven@thehavennet.org.uk</email>
 		<name>Haven</name>
 	</maintainer>
+	<longdescription>
+		mcp-forge is a universal MCP package manager and profile
+		orchestrator: it maintains a registry of MCP servers, probes them,
+		and emits per-client profiles. It is the configuration-time sibling
+		of mcp-mesh.
+	</longdescription>
+	<upstream>
+		<remote-id type="gitlab">ai-ml/mcp-forge</remote-id>
+	</upstream>
 </pkgmetadata>
