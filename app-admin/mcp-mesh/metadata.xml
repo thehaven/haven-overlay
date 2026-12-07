@@ -2,7 +2,16 @@
 <!DOCTYPE pkgmetadata SYSTEM "https://www.gentoo.org/dtd/metadata.dtd">
 <pkgmetadata>
 	<maintainer type="person">
-		<email>haven@example.com</email>
+		<email>haven@thehavennet.org.uk</email>
 		<name>Haven</name>
 	</maintainer>
+	<longdescription>
+		mcp-mesh is a dynamic MCP gateway: it mounts upstream MCP servers
+		just in time, proxies their tools behind one endpoint, and applies
+		per-client policy. It is the runtime sibling of mcp-forge, whose
+		registry selects which servers exist.
+	</longdescription>
+	<upstream>
+		<remote-id type="gitlab">ai-ml/mcp-mesh</remote-id>
+	</upstream>
 </pkgmetadata>
