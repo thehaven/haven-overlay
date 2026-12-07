@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE pkgmetadata SYSTEM "https://www.gentoo.org/dtd/metadata.dtd">
+<pkgmetadata>
+	<maintainer type="person">
+		<email>haven@thehavennet.org.uk</email>
+		<name>Haven</name>
+	</maintainer>
+	<longdescription>
+		email-mcp is an MCP server for email: it reads and sends over
+		IMAP/SMTP, exposes calendar and reminder tools, and can be locked
+		to read-only. This packages the scoped npm package
+		@codefuturist/email-mcp, which is a different project from the
+		unscoped email-mcp package.
+	</longdescription>
+	<upstream>
+		<remote-id type="github">codefuturist/email-mcp</remote-id>
+	</upstream>
+</pkgmetadata>
