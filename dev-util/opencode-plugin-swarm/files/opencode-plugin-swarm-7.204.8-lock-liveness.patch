@@ -1,0 +1,57 @@
+--- a/src/parallel/file-locks.ts
++++ b/src/parallel/file-locks.ts
+@@ -825,6 +825,13 @@
+ 		// The artifact exists. A live owner makes it active unconditionally;
+ 		// a dead owner's lock stays visible until the TTL sweep removes it.
+ 		const alive = parsed !== null && isPidAlive(parsed.ownerPid);
++		if (parsed !== null && !alive) {
++			// A parsed payload naming a dead process is a stale lease, not a held
++			// lock. Returning null lets the caller attempt acquisition, whose
++			// dead-owner breaker reclaims it. Existence alone must not imply
++			// liveness: a 21-day-old init-recovery lease proved that.
++			return null;
++		}
+ 		return {
+ 			filePath,
+ 			agent: parsed?.agent ?? 'unknown',
+--- a/src/hooks/knowledge-receipt-ledger-storage.ts
++++ b/src/hooks/knowledge-receipt-ledger-storage.ts
+@@ -17,7 +17,10 @@
+ export const RECEIPT_SCHEMA_VERSION = 2;
+ export const RECEIPT_CUTOVER_VERSION = 1;
+ const LOCK_RETRY_MS = 25;
+-const LOCK_TIMEOUT_MS = 500;
++// 500 ms is below the cost of an fsync-heavy, multi-process store, and the read
++// path (queryLiveMemberships) shares this budget — one transient holder starved
++// every tool call. 5 s only costs time when a holder genuinely exists.
++const LOCK_TIMEOUT_MS = 5_000;
+ // One elapsed deadline covers stale-owner inspection, bounded Linux zombie
+ // probes, and retry waits. Individual probes cannot multiply the lock budget.
+ const UNINITIALIZED_LOCK_STALE_MS = 30_000;
+--- a/src/tools/repair-knowledge-receipt-ledger.ts
++++ b/src/tools/repair-knowledge-receipt-ledger.ts
+@@ -32,7 +32,8 @@
+ 			return {
+ 				success: false,
+ 				message:
+-					'repair_knowledge_receipt_ledger session_id must match the invoking tool context.',
++					'repair_knowledge_receipt_ledger session_id must match the invoking tool context.' +
++					` (context session_id: ${_ctx.sessionID})`,
+ 				errors: ['RECEIPT_REPAIR_SESSION_MISMATCH'],
+ 			};
+ 		}
+--- a/src/host/v2/hooks.ts
++++ b/src/host/v2/hooks.ts
+@@ -46,7 +46,11 @@
+ 	V2ToolHookInput,
+ } from './types';
+ 
+-const V2_HOOK_TIMEOUT_MS = 60_000;
++// The knowledge-enforcement gate runs on tool.execute.before, so this ceiling
++// bounds every tool call. 60 s was exceeded by the receipt path under a
++// contended ledger lock; 180 s gives that path headroom without removing the
++// ceiling. Operators can still override with full_auto.oversight.hook_timeout_ms.
++const V2_HOOK_TIMEOUT_MS = 180_000;
+ 
+ /**
+  * v2 delegation-tool identity translation (issue #3169 Phase 1 / #3165 §D).
