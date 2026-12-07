@@ -20,6 +20,16 @@ KEYWORDS="~amd64"
 IUSE="test"
 RESTRICT="!test? ( test )"
 
+# dev-python/httpx is deprecated in the master tree (profiles/package.deprecated,
+# 2026-04-01) because upstream stopped accepting bug reports — a policy stance,
+# not a rename or an API break. It stays: book-doctor imports the `httpx` module
+# in 54 places and declares httpx>=0.27, and 69 ebuilds in the master tree still
+# depend on it. dev-python/httpx2 is the Pydantic fork and installs only the
+# `httpx2` module; its alias_httpx() is opt-in (no .pth shim), so swapping the
+# atom would satisfy pkgcheck and break `import httpx` at runtime. The RDEPEND
+# parity check in python_compile() would also reject an httpx2 atom, since it
+# does not match the upstream Requires-Dist name. pkgcheck's DeprecatedDep
+# warning is expected until upstream migrates.
 RDEPEND="
 	$(python_gen_cond_dep '
 		>=dev-python/imagehash-4.3[${PYTHON_USEDEP}]
