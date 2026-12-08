@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE pkgmetadata SYSTEM "https://www.gentoo.org/dtd/metadata.dtd">
+<pkgmetadata>
+	<maintainer type="person">
+		<email>haven@thehavennet.org.uk</email>
+		<name>Haven</name>
+	</maintainer>
+	<longdescription>
+		Model Context Protocol server for LiteLLM gateway administration. It
+		publishes the gateway's own OpenAPI operations as MCP tools, so keys,
+		models and spend can be managed from an MCP client using a LiteLLM
+		proxy admin key. Tools are generated from the live /openapi.json and
+		validated against the gateway schema; LITELLM_ADMIN_READ_ONLY and
+		LITELLM_ADMIN_TOOLS narrow the exposed surface.
+	</longdescription>
+	<upstream>
+		<remote-id type="github">BerriAI/liteadmin-mcp</remote-id>
+	</upstream>
+</pkgmetadata>
