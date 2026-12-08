@@ -8,6 +8,12 @@ PYTHON_COMPAT=( python3_{12..14} )
 
 inherit distutils-r1
 
+# Upstream installs a top-level package named "src", which collides with any
+# other distribution shipping the same generic name. This patch moves the code
+# to canonical src-layout (src/pfsense_mcp_server/).
+# Submitted upstream: https://github.com/gensecaihq/pfsense-mcp-server/pull/100
+PATCHES=( "${FILESDIR}/${P}-src-layout.patch" )
+
 DESCRIPTION="MCP server for pfSense firewall management via the REST API v2"
 HOMEPAGE="https://github.com/gensecaihq/pfsense-mcp-server"
 # Upstream is not on PyPI: the PyPI name "pfsense-mcp-server" belongs to an

@@ -1,0 +1,1049 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index ccfd737..765dee8 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -41,7 +41,7 @@ jobs:
+ 
+       - name: Run tests with coverage
+         # Coverage floor ratchets: raise it as suites are added, never lower it.
+-        run: pytest --cov=src --cov-report=term-missing --cov-fail-under=40 -v
++        run: pytest --cov=pfsense_mcp_server --cov-report=term-missing --cov-fail-under=40 -v
+ 
+       - name: Lint with ruff
+         run: ruff check src/ tests/
+diff --git a/Dockerfile b/Dockerfile
+index d4a80cf..6c9af88 100644
+--- a/Dockerfile
++++ b/Dockerfile
+@@ -56,6 +56,9 @@ RUN mkdir -p ${MCP_HOME} ${MCP_LOGS} && \
+ 
+ # Copy application files (read-only — app never writes to its own directory)
+ WORKDIR ${MCP_HOME}
++# src-layout: the package lives at src/pfsense_mcp_server, so `-m <pkg>.main`
++# needs src on the import path rather than the repo/app root.
++ENV PYTHONPATH=${MCP_HOME}/src
+ COPY --chown=mcp:mcp src/ ./src/
+ 
+ # Make application directory read-only (only /logs is writable)
+@@ -73,5 +76,5 @@ VOLUME ["${MCP_LOGS}"]
+ HEALTHCHECK --interval=30s --timeout=10s --start-period=10s --retries=3 \
+     CMD if [ "${MCP_TRANSPORT:-stdio}" = "stdio" ]; then exit 0; else curl -sf http://localhost:${MCP_PORT:-3000}/health || exit 1; fi
+ 
+-ENTRYPOINT ["python3", "-m", "src.main"]
++ENTRYPOINT ["python3", "-m", "pfsense_mcp_server.main"]
+ CMD ["-t", "stdio"]
+diff --git a/Makefile b/Makefile
+index 7a2b1bb..a421b30 100644
+--- a/Makefile
++++ b/Makefile
+@@ -39,11 +39,11 @@ run: check-env ## Run with Docker Compose (HTTP mode)
+ 
+ run-local: check-env ## Run locally in stdio mode
+ 	@echo "$(YELLOW)Starting in stdio mode...$(NC)"
+-	python3 -m src.main
++	PYTHONPATH=src python3 -m pfsense_mcp_server.main
+ 
+ run-http: check-env ## Run locally in HTTP mode
+ 	@echo "$(YELLOW)Starting in HTTP mode...$(NC)"
+-	python3 -m src.main -t streamable-http
++	PYTHONPATH=src python3 -m pfsense_mcp_server.main -t streamable-http
+ 
+ stop: ## Stop Docker Compose stack
+ 	@echo "$(YELLOW)Stopping services...$(NC)"
+@@ -64,7 +64,7 @@ test: ## Run tests
+ 
+ test-cov: ## Run tests with coverage
+ 	@echo "$(YELLOW)Running tests with coverage...$(NC)"
+-	python3 -m pytest tests/ --cov=src --cov-report=term-missing
++	python3 -m pytest tests/ --cov=pfsense_mcp_server --cov-report=term-missing
+ 
+ test-e2e: ## Run MCP Inspector protocol smoke test (needs node/npx, jq)
+ 	@echo "$(YELLOW)Running MCP Inspector smoke test...$(NC)"
+diff --git a/pyproject.toml b/pyproject.toml
+index d0bb169..a5d7158 100644
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -29,7 +29,7 @@ dependencies = [
+     # Capped below 4.0: fastmcp 4 (MCP spec 2026-07-28, mcp 2.x) is stable but
+     # the move is a planned major change; CI already probes 4.x (non-blocking).
+     "fastmcp>=3.4.7,<4.0",
+-    # Direct dependency: src/tools/* import mcp.types.ToolAnnotations.
++    # Direct dependency: src/pfsense_mcp_server/tools/* import mcp.types.ToolAnnotations.
+     # mcp 2.0.0 restructured the package; stay on 1.x until fastmcp 4.
+     "mcp>=1.24.0,<2.0.0",
+     "python-dotenv>=1.0.0",
+@@ -49,7 +49,7 @@ Changelog = "https://github.com/gensecaihq/pfsense-mcp-server/blob/main/CHANGELO
+ # to an unrelated project, so never `pip install pfsense-mcp-server` by name.
+ # See issue #8.
+ [project.scripts]
+-pfsense-mcp-server = "src.main:main"
++pfsense-mcp-server = "pfsense_mcp_server.main:main"
+ 
+ [project.optional-dependencies]
+ # Optional GCF (Graph Compact Format) response encoding, enabled via
+@@ -64,13 +64,17 @@ dev = [
+     "ruff>=0.4",
+ ]
+ 
++[tool.setuptools]
++package-dir = {"" = "src"}
++
+ [tool.setuptools.packages.find]
+-include = ["src*"]
++where = ["src"]
++include = ["pfsense_mcp_server*"]
+ 
+ [tool.pytest.ini_options]
+ asyncio_mode = "auto"
+ testpaths = ["tests"]
+-pythonpath = ["."]
++pythonpath = ["src"]
+ 
+ [tool.ruff]
+ target-version = "py311"
+diff --git a/src/__main__.py b/src/__main__.py
+deleted file mode 100644
+index adeae96..0000000
+--- a/src/__main__.py
++++ /dev/null
+@@ -1,4 +0,0 @@
+-"""Allow running as `python -m src`."""
+-from .main import main
+-
+-main()
+diff --git a/src/__init__.py b/src/pfsense_mcp_server/__init__.py
+similarity index 100%
+rename from src/__init__.py
+rename to src/pfsense_mcp_server/__init__.py
+diff --git a/src/pfsense_mcp_server/__main__.py b/src/pfsense_mcp_server/__main__.py
+new file mode 100644
+index 0000000..cc2287c
+--- /dev/null
++++ b/src/pfsense_mcp_server/__main__.py
+@@ -0,0 +1,4 @@
++"""Allow running as `python -m pfsense_mcp_server`."""
++from .main import main
++
++main()
+diff --git a/src/client.py b/src/pfsense_mcp_server/client.py
+similarity index 100%
+rename from src/client.py
+rename to src/pfsense_mcp_server/client.py
+diff --git a/src/guardrails.py b/src/pfsense_mcp_server/guardrails.py
+similarity index 100%
+rename from src/guardrails.py
+rename to src/pfsense_mcp_server/guardrails.py
+diff --git a/src/helpers.py b/src/pfsense_mcp_server/helpers.py
+similarity index 100%
+rename from src/helpers.py
+rename to src/pfsense_mcp_server/helpers.py
+diff --git a/src/main.py b/src/pfsense_mcp_server/main.py
+similarity index 98%
+rename from src/main.py
+rename to src/pfsense_mcp_server/main.py
+index a729af2..b6eca20 100644
+--- a/src/main.py
++++ b/src/pfsense_mcp_server/main.py
+@@ -58,8 +58,8 @@ def apply_read_only_filter() -> int:
+     """In read-only mode, remove every non-read tool. Returns the count removed.
+ 
+     Called from ``main()`` — deliberately NOT at import time. Doing this at
+-    module scope means running ``asyncio.run()`` while ``src.main`` is still
+-    being imported; on Python 3.11 (coarser import lock than 3.12+) any lazy
++    module scope means running ``asyncio.run()`` while ``pfsense_mcp_server.main``
++    is still being imported; on Python 3.11 (coarser import lock than 3.12+) any
+     import triggered by that coroutine can deadlock. Running it from ``main()``,
+     after all imports complete, avoids that entirely.
+ 
+diff --git a/src/middleware.py b/src/pfsense_mcp_server/middleware.py
+similarity index 100%
+rename from src/middleware.py
+rename to src/pfsense_mcp_server/middleware.py
+diff --git a/src/models.py b/src/pfsense_mcp_server/models.py
+similarity index 100%
+rename from src/models.py
+rename to src/pfsense_mcp_server/models.py
+diff --git a/src/server.py b/src/pfsense_mcp_server/server.py
+similarity index 100%
+rename from src/server.py
+rename to src/pfsense_mcp_server/server.py
+diff --git a/src/tools/__init__.py b/src/pfsense_mcp_server/tools/__init__.py
+similarity index 100%
+rename from src/tools/__init__.py
+rename to src/pfsense_mcp_server/tools/__init__.py
+diff --git a/src/tools/aliases.py b/src/pfsense_mcp_server/tools/aliases.py
+similarity index 100%
+rename from src/tools/aliases.py
+rename to src/pfsense_mcp_server/tools/aliases.py
+diff --git a/src/tools/certificates.py b/src/pfsense_mcp_server/tools/certificates.py
+similarity index 100%
+rename from src/tools/certificates.py
+rename to src/pfsense_mcp_server/tools/certificates.py
+diff --git a/src/tools/dhcp.py b/src/pfsense_mcp_server/tools/dhcp.py
+similarity index 100%
+rename from src/tools/dhcp.py
+rename to src/pfsense_mcp_server/tools/dhcp.py
+diff --git a/src/tools/dhcp_advanced.py b/src/pfsense_mcp_server/tools/dhcp_advanced.py
+similarity index 100%
+rename from src/tools/dhcp_advanced.py
+rename to src/pfsense_mcp_server/tools/dhcp_advanced.py
+diff --git a/src/tools/diagnostics.py b/src/pfsense_mcp_server/tools/diagnostics.py
+similarity index 100%
+rename from src/tools/diagnostics.py
+rename to src/pfsense_mcp_server/tools/diagnostics.py
+diff --git a/src/tools/dns_forwarder.py b/src/pfsense_mcp_server/tools/dns_forwarder.py
+similarity index 100%
+rename from src/tools/dns_forwarder.py
+rename to src/pfsense_mcp_server/tools/dns_forwarder.py
+diff --git a/src/tools/dns_resolver.py b/src/pfsense_mcp_server/tools/dns_resolver.py
+similarity index 100%
+rename from src/tools/dns_resolver.py
+rename to src/pfsense_mcp_server/tools/dns_resolver.py
+diff --git a/src/tools/firewall.py b/src/pfsense_mcp_server/tools/firewall.py
+similarity index 100%
+rename from src/tools/firewall.py
+rename to src/pfsense_mcp_server/tools/firewall.py
+diff --git a/src/tools/firewall_schedules.py b/src/pfsense_mcp_server/tools/firewall_schedules.py
+similarity index 100%
+rename from src/tools/firewall_schedules.py
+rename to src/pfsense_mcp_server/tools/firewall_schedules.py
+diff --git a/src/tools/firewall_states.py b/src/pfsense_mcp_server/tools/firewall_states.py
+similarity index 100%
+rename from src/tools/firewall_states.py
+rename to src/pfsense_mcp_server/tools/firewall_states.py
+diff --git a/src/tools/interfaces.py b/src/pfsense_mcp_server/tools/interfaces.py
+similarity index 100%
+rename from src/tools/interfaces.py
+rename to src/pfsense_mcp_server/tools/interfaces.py
+diff --git a/src/tools/logs.py b/src/pfsense_mcp_server/tools/logs.py
+similarity index 100%
+rename from src/tools/logs.py
+rename to src/pfsense_mcp_server/tools/logs.py
+diff --git a/src/tools/misc_services.py b/src/pfsense_mcp_server/tools/misc_services.py
+similarity index 100%
+rename from src/tools/misc_services.py
+rename to src/pfsense_mcp_server/tools/misc_services.py
+diff --git a/src/tools/nat.py b/src/pfsense_mcp_server/tools/nat.py
+similarity index 100%
+rename from src/tools/nat.py
+rename to src/pfsense_mcp_server/tools/nat.py
+diff --git a/src/tools/nat_onetoone.py b/src/pfsense_mcp_server/tools/nat_onetoone.py
+similarity index 100%
+rename from src/tools/nat_onetoone.py
+rename to src/pfsense_mcp_server/tools/nat_onetoone.py
+diff --git a/src/tools/nat_outbound.py b/src/pfsense_mcp_server/tools/nat_outbound.py
+similarity index 100%
+rename from src/tools/nat_outbound.py
+rename to src/pfsense_mcp_server/tools/nat_outbound.py
+diff --git a/src/tools/pkg_acme.py b/src/pfsense_mcp_server/tools/pkg_acme.py
+similarity index 100%
+rename from src/tools/pkg_acme.py
+rename to src/pfsense_mcp_server/tools/pkg_acme.py
+diff --git a/src/tools/pkg_bind.py b/src/pfsense_mcp_server/tools/pkg_bind.py
+similarity index 100%
+rename from src/tools/pkg_bind.py
+rename to src/pfsense_mcp_server/tools/pkg_bind.py
+diff --git a/src/tools/pkg_freeradius.py b/src/pfsense_mcp_server/tools/pkg_freeradius.py
+similarity index 100%
+rename from src/tools/pkg_freeradius.py
+rename to src/pfsense_mcp_server/tools/pkg_freeradius.py
+diff --git a/src/tools/pkg_haproxy.py b/src/pfsense_mcp_server/tools/pkg_haproxy.py
+similarity index 100%
+rename from src/tools/pkg_haproxy.py
+rename to src/pfsense_mcp_server/tools/pkg_haproxy.py
+diff --git a/src/tools/routing.py b/src/pfsense_mcp_server/tools/routing.py
+similarity index 100%
+rename from src/tools/routing.py
+rename to src/pfsense_mcp_server/tools/routing.py
+diff --git a/src/tools/services.py b/src/pfsense_mcp_server/tools/services.py
+similarity index 100%
+rename from src/tools/services.py
+rename to src/pfsense_mcp_server/tools/services.py
+diff --git a/src/tools/system.py b/src/pfsense_mcp_server/tools/system.py
+similarity index 100%
+rename from src/tools/system.py
+rename to src/pfsense_mcp_server/tools/system.py
+diff --git a/src/tools/system_advanced.py b/src/pfsense_mcp_server/tools/system_advanced.py
+similarity index 100%
+rename from src/tools/system_advanced.py
+rename to src/pfsense_mcp_server/tools/system_advanced.py
+diff --git a/src/tools/system_settings.py b/src/pfsense_mcp_server/tools/system_settings.py
+similarity index 100%
+rename from src/tools/system_settings.py
+rename to src/pfsense_mcp_server/tools/system_settings.py
+diff --git a/src/tools/traffic_shaper.py b/src/pfsense_mcp_server/tools/traffic_shaper.py
+similarity index 100%
+rename from src/tools/traffic_shaper.py
+rename to src/pfsense_mcp_server/tools/traffic_shaper.py
+diff --git a/src/tools/troubleshoot.py b/src/pfsense_mcp_server/tools/troubleshoot.py
+similarity index 100%
+rename from src/tools/troubleshoot.py
+rename to src/pfsense_mcp_server/tools/troubleshoot.py
+diff --git a/src/tools/users.py b/src/pfsense_mcp_server/tools/users.py
+similarity index 100%
+rename from src/tools/users.py
+rename to src/pfsense_mcp_server/tools/users.py
+diff --git a/src/tools/utility.py b/src/pfsense_mcp_server/tools/utility.py
+similarity index 100%
+rename from src/tools/utility.py
+rename to src/pfsense_mcp_server/tools/utility.py
+diff --git a/src/tools/virtual_ips.py b/src/pfsense_mcp_server/tools/virtual_ips.py
+similarity index 100%
+rename from src/tools/virtual_ips.py
+rename to src/pfsense_mcp_server/tools/virtual_ips.py
+diff --git a/src/tools/vpn_advanced.py b/src/pfsense_mcp_server/tools/vpn_advanced.py
+similarity index 100%
+rename from src/tools/vpn_advanced.py
+rename to src/pfsense_mcp_server/tools/vpn_advanced.py
+diff --git a/src/tools/vpn_ipsec.py b/src/pfsense_mcp_server/tools/vpn_ipsec.py
+similarity index 100%
+rename from src/tools/vpn_ipsec.py
+rename to src/pfsense_mcp_server/tools/vpn_ipsec.py
+diff --git a/src/tools/vpn_openvpn.py b/src/pfsense_mcp_server/tools/vpn_openvpn.py
+similarity index 100%
+rename from src/tools/vpn_openvpn.py
+rename to src/pfsense_mcp_server/tools/vpn_openvpn.py
+diff --git a/src/tools/vpn_wireguard.py b/src/pfsense_mcp_server/tools/vpn_wireguard.py
+similarity index 100%
+rename from src/tools/vpn_wireguard.py
+rename to src/pfsense_mcp_server/tools/vpn_wireguard.py
+diff --git a/tests/conftest.py b/tests/conftest.py
+index e997dff..e33f403 100644
+--- a/tests/conftest.py
++++ b/tests/conftest.py
+@@ -12,14 +12,14 @@ os.environ["PFSENSE_API_KEY"] = "test-key"
+ os.environ["AUTH_METHOD"] = "api_key"
+ os.environ["VERIFY_SSL"] = "false"
+ 
+-from src.client import EnhancedPfSenseAPIClient  # noqa: E402
+-from src.models import AuthMethod, PfSenseVersion  # noqa: E402
++from pfsense_mcp_server.client import EnhancedPfSenseAPIClient  # noqa: E402
++from pfsense_mcp_server.models import AuthMethod, PfSenseVersion  # noqa: E402
+ 
+ 
+ @pytest.fixture(autouse=True)
+ def _reset_guardrail_rate_limiters():
+     """Reset guardrail rate limiters between tests to prevent cross-test interference."""
+-    from src.guardrails import reset_rate_limiters
++    from pfsense_mcp_server.guardrails import reset_rate_limiters
+     reset_rate_limiters()
+     yield
+     reset_rate_limiters()
+@@ -39,9 +39,9 @@ def mock_client(mock_make_request):
+     """Return a real client whose _make_request is already mocked.
+ 
+     Also installs it as the global ``api_client`` used by the MCP tools in
+-    ``src.main`` so tool functions can be called directly.
++    ``pfsense_mcp_server.main`` so tool functions can be called directly.
+     """
+-    import src.server as server_mod
++    import pfsense_mcp_server.server as server_mod
+ 
+     client = EnhancedPfSenseAPIClient(
+         host="https://192.0.2.1",
+diff --git a/tests/contract/test_certificates_contract.py b/tests/contract/test_certificates_contract.py
+index f511f4b..6c56732 100644
+--- a/tests/contract/test_certificates_contract.py
++++ b/tests/contract/test_certificates_contract.py
+@@ -6,7 +6,7 @@ PKCS#12 export sent the array-index `id` instead of the required `certref`.
+ Each test drives the real tool and asserts the payload matches the v2.10.2
+ contract.
+ """
+-from src.tools.certificates import (
++from pfsense_mcp_server.tools.certificates import (
+     create_certificate,
+     create_certificate_authority,
+     export_certificate_pkcs12,
+diff --git a/tests/contract/test_dhcp_static_mapping_contract.py b/tests/contract/test_dhcp_static_mapping_contract.py
+index 9fe227c..de47831 100644
+--- a/tests/contract/test_dhcp_static_mapping_contract.py
++++ b/tests/contract/test_dhcp_static_mapping_contract.py
+@@ -6,7 +6,10 @@ framework silently drops unknown request keys, so a misspelled field name here
+ would look like success while the reservation kept the package defaults. These
+ assert the wire names and types against the vendored contract.
+ """
+-from src.tools.dhcp import create_dhcp_static_mapping, update_dhcp_static_mapping
++from pfsense_mcp_server.tools.dhcp import (
++    create_dhcp_static_mapping,
++    update_dhcp_static_mapping,
++)
+ from tests.contract.schema import assert_payload_valid, capture_call
+ 
+ 
+diff --git a/tests/contract/test_dns_dhcp_contract.py b/tests/contract/test_dns_dhcp_contract.py
+index dddf353..2476fe5 100644
+--- a/tests/contract/test_dns_dhcp_contract.py
++++ b/tests/contract/test_dns_dhcp_contract.py
+@@ -7,8 +7,11 @@ regdhcp/regdhcpstatic), DHCP sent dnsserver as a bare string (upstream array),
+ and the access-list tools sent aclname/aclaction/descr (upstream
+ name/action/description with space-separated action values).
+ """
+-from src.tools.dhcp import create_dhcp_static_mapping, update_dhcp_server_config
+-from src.tools.dns_resolver import (
++from pfsense_mcp_server.tools.dhcp import (
++    create_dhcp_static_mapping,
++    update_dhcp_server_config,
++)
++from pfsense_mcp_server.tools.dns_resolver import (
+     create_dns_access_list,
+     update_dns_access_list,
+     update_dns_resolver_settings,
+diff --git a/tests/contract/test_ipsec_contract.py b/tests/contract/test_ipsec_contract.py
+index 9a66085..02fca47 100644
+--- a/tests/contract/test_ipsec_contract.py
++++ b/tests/contract/test_ipsec_contract.py
+@@ -5,7 +5,7 @@ pre-fix tool sent `encryption_algorithm_name`/`encryption_algorithm_keylen` plus
+ phase1-only fields (hash_algorithm/dhgroup/prf_algorithm), so create 400'd on
+ the missing required `name` and the extras were silently dropped.
+ """
+-from src.tools.vpn_advanced import (
++from pfsense_mcp_server.tools.vpn_advanced import (
+     create_ipsec_phase2_encryption,
+     update_ipsec_phase2_encryption,
+ )
+diff --git a/tests/contract/test_openvpn_contract.py b/tests/contract/test_openvpn_contract.py
+index 5a55780..345a81f 100644
+--- a/tests/contract/test_openvpn_contract.py
++++ b/tests/contract/test_openvpn_contract.py
+@@ -6,7 +6,7 @@ wrong types (int ports, int dh_length), so servers/clients could not be created
+ and — worse — a dropped `disabled` left a new tunnel LIVE and a dropped CSO
+ `server_id` applied the override to ALL servers.
+ """
+-from src.tools.vpn_openvpn import (
++from pfsense_mcp_server.tools.vpn_openvpn import (
+     create_openvpn_client,
+     create_openvpn_server,
+     export_openvpn_client_config,
+diff --git a/tests/contract/test_release_1_1_wire_contract.py b/tests/contract/test_release_1_1_wire_contract.py
+index 60b3335..c59b262 100644
+--- a/tests/contract/test_release_1_1_wire_contract.py
++++ b/tests/contract/test_release_1_1_wire_contract.py
+@@ -8,11 +8,14 @@ models declare strings), ``dnslocalhost`` went out as a bool (an enum of
+ nonexistent ``bandwidthtype`` field while omitting the required ``sched`` and
+ ``aqm``. BIND record search queried a plural endpoint that does not exist.
+ """
+-from src.tools.misc_services import update_ssh_settings
+-from src.tools.pkg_bind import search_bind_zone_records
+-from src.tools.system_advanced import update_email_notification_settings
+-from src.tools.system_settings import update_system_dns
+-from src.tools.traffic_shaper import create_traffic_limiter, update_traffic_limiter
++from pfsense_mcp_server.tools.misc_services import update_ssh_settings
++from pfsense_mcp_server.tools.pkg_bind import search_bind_zone_records
++from pfsense_mcp_server.tools.system_advanced import update_email_notification_settings
++from pfsense_mcp_server.tools.system_settings import update_system_dns
++from pfsense_mcp_server.tools.traffic_shaper import (
++    create_traffic_limiter,
++    update_traffic_limiter,
++)
+ from tests.contract.schema import assert_payload_valid, capture_call
+ 
+ 
+diff --git a/tests/contract/test_users_contract.py b/tests/contract/test_users_contract.py
+index 86209fe..f7a2530 100644
+--- a/tests/contract/test_users_contract.py
++++ b/tests/contract/test_users_contract.py
+@@ -5,7 +5,7 @@ servers sent generic `port`/`transport`/`scope`/`basedn`/`authcn` with a
+ tcp/ssl/starttls transport vocabulary, none of which the API recognizes — so
+ LDAP servers and group descriptions could never be set.
+ """
+-from src.tools.users import (
++from pfsense_mcp_server.tools.users import (
+     create_auth_server,
+     create_group,
+     update_auth_server,
+diff --git a/tests/contract/test_wireguard_contract.py b/tests/contract/test_wireguard_contract.py
+index 8342a05..38cb923 100644
+--- a/tests/contract/test_wireguard_contract.py
++++ b/tests/contract/test_wireguard_contract.py
+@@ -5,7 +5,7 @@ Before these fixes: peers sent `keepalive` (upstream `persistentkeepalive`),
+ `port`/`listenport` as ints (upstream PortField is string-typed); new peers were
+ also created without `enabled`, which defaults to false upstream.
+ """
+-from src.tools.vpn_wireguard import (
++from pfsense_mcp_server.tools.vpn_wireguard import (
+     create_wireguard_peer,
+     create_wireguard_tunnel,
+     manage_wireguard_peer_allowed_ip,
+diff --git a/tests/test_api_client.py b/tests/test_api_client.py
+index 12b1aa4..0a045ed 100644
+--- a/tests/test_api_client.py
++++ b/tests/test_api_client.py
+@@ -12,8 +12,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
+ import httpx
+ import pytest
+ 
+-from src.client import EnhancedPfSenseAPIClient
+-from src.helpers import (
++from pfsense_mcp_server.client import EnhancedPfSenseAPIClient
++from pfsense_mcp_server.helpers import (
+     create_date_range_filters,
+     create_default_sort,
+     create_interface_filter,
+@@ -21,7 +21,7 @@ from src.helpers import (
+     create_pagination,
+     validate_port_value,
+ )
+-from src.models import (
++from pfsense_mcp_server.models import (
+     AuthMethod,
+     ControlParameters,
+     PaginationOptions,
+diff --git a/tests/test_client_retry.py b/tests/test_client_retry.py
+index e5f00eb..f9938b5 100644
+--- a/tests/test_client_retry.py
++++ b/tests/test_client_retry.py
+@@ -10,8 +10,8 @@ from unittest.mock import AsyncMock, patch
+ import httpx
+ import pytest
+ 
+-from src.client import EnhancedPfSenseAPIClient
+-from src.models import AuthMethod, PfSenseVersion
++from pfsense_mcp_server.client import EnhancedPfSenseAPIClient
++from pfsense_mcp_server.models import AuthMethod, PfSenseVersion
+ 
+ 
+ def _client():
+@@ -145,7 +145,7 @@ async def test_retry_after_header_is_honored(no_sleep):
+ 
+ def test_backoff_delay_uses_bounded_jitter():
+     c = _client()
+-    with patch("src.client.random.uniform", return_value=1.25) as jitter:
++    with patch("pfsense_mcp_server.client.random.uniform", return_value=1.25) as jitter:
+         delay = c._backoff_delay(1)
+ 
+     assert delay == 1.25
+@@ -169,7 +169,7 @@ async def test_retry_delay_budget_caps_retry_after(no_sleep):
+ async def test_retry_delay_budget_caps_transport_retries(no_sleep):
+     c = _client()
+     c._RETRY_DELAY_BUDGET = 1.0
+-    with patch("src.client.random.uniform", return_value=1.0):
++    with patch("pfsense_mcp_server.client.random.uniform", return_value=1.0):
+         with patch.object(c, "_send", new_callable=AsyncMock) as send:
+             send.side_effect = httpx.ConnectError("boom")
+             with pytest.raises(httpx.ConnectError):
+diff --git a/tests/test_client_tls.py b/tests/test_client_tls.py
+index 5f7c28e..22f2173 100644
+--- a/tests/test_client_tls.py
++++ b/tests/test_client_tls.py
+@@ -12,8 +12,8 @@ from unittest.mock import patch
+ 
+ import pytest
+ 
+-from src.client import EnhancedPfSenseAPIClient
+-from src.models import AuthMethod
++from pfsense_mcp_server.client import EnhancedPfSenseAPIClient
++from pfsense_mcp_server.models import AuthMethod
+ 
+ # A throwaway self-signed CA, generated for this suite only. It never
+ # authenticates anything — ssl.create_default_context() just has to be able to
+@@ -112,7 +112,7 @@ class TestResolveVerify:
+ class TestVerifyReachesHttpx:
+     def _captured_verify(self, **kwargs):
+         client = _client(**kwargs)
+-        with patch("src.client.httpx.AsyncClient") as ac:
++        with patch("pfsense_mcp_server.client.httpx.AsyncClient") as ac:
+             client._ensure_client()
+         return ac.call_args.kwargs["verify"]
+ 
+diff --git a/tests/test_guardrail_coverage.py b/tests/test_guardrail_coverage.py
+index 13d9742..267b791 100644
+--- a/tests/test_guardrail_coverage.py
++++ b/tests/test_guardrail_coverage.py
+@@ -9,12 +9,12 @@ silent security hole into a red test.
+ """
+ import pytest
+ 
+-from src.guardrails import RiskLevel, classify_risk
++from pfsense_mcp_server.guardrails import RiskLevel, classify_risk
+ 
+ 
+ async def _registered_tools():
+-    import src.main  # noqa: F401 — registers all tools
+-    from src.server import mcp
++    import pfsense_mcp_server.main  # noqa: F401 — registers all tools
++    from pfsense_mcp_server.server import mcp
+ 
+     return await mcp.local_provider.list_tools()
+ 
+diff --git a/tests/test_guardrail_hardening.py b/tests/test_guardrail_hardening.py
+index c326066..aac34a5 100644
+--- a/tests/test_guardrail_hardening.py
++++ b/tests/test_guardrail_hardening.py
+@@ -1,6 +1,6 @@
+ """Tests for two guardrail-honesty fixes: rollback-capture failures are
+ surfaced (not silently swallowed), and export_* tools are treated as writes."""
+-from src.guardrails import RiskLevel, classify_risk
++from pfsense_mcp_server.guardrails import RiskLevel, classify_risk
+ 
+ 
+ class TestExportReclassified:
+@@ -19,7 +19,7 @@ class TestRollbackHonesty:
+         self, mock_client, mock_make_request
+     ):
+         """A HIGH-risk tool whose rollback capture yields nothing must say so."""
+-        from src.tools.firewall import delete_firewall_rule
++        from pfsense_mcp_server.tools.firewall import delete_firewall_rule
+ 
+         assert classify_risk("delete_firewall_rule") == RiskLevel.HIGH
+         # Every API call (config-history lookup AND the delete) returns no data,
+@@ -33,7 +33,7 @@ class TestRollbackHonesty:
+     async def test_backup_attached_when_revision_available(
+         self, mock_client, mock_make_request
+     ):
+-        from src.tools.firewall import delete_firewall_rule
++        from pfsense_mcp_server.tools.firewall import delete_firewall_rule
+ 
+         mock_make_request.return_value = {"data": [{"id": 42, "time": "t", "description": "d"}]}
+         result = await delete_firewall_rule(rule_id=0, confirm=True)
+diff --git a/tests/test_guardrails.py b/tests/test_guardrails.py
+index 7a38403..a38ff9c 100644
+--- a/tests/test_guardrails.py
++++ b/tests/test_guardrails.py
+@@ -2,7 +2,7 @@
+ rate limiting, input sanitization, dry-run, and rollback tracking."""
+ 
+ 
+-from src.guardrails import (
++from pfsense_mcp_server.guardrails import (
+     RiskLevel,
+     build_approval_request,
+     build_dry_run_response,
+@@ -267,8 +267,8 @@ class TestCheckGuardrails:
+ 
+ 
+ async def test_guardrail_status_reports_effective_limits(monkeypatch):
+-    from src import guardrails
+-    from src.tools.utility import get_guardrail_status
++    from pfsense_mcp_server import guardrails
++    from pfsense_mcp_server.tools.utility import get_guardrail_status
+ 
+     monkeypatch.setattr(guardrails._update_limiter, "max_ops", 7)
+     result = await get_guardrail_status()
+diff --git a/tests/test_helpers.py b/tests/test_helpers.py
+index 831f5f3..65583d3 100644
+--- a/tests/test_helpers.py
++++ b/tests/test_helpers.py
+@@ -3,7 +3,7 @@ pagination bounds, description sanitization, safe_data helpers."""
+ 
+ import pytest
+ 
+-from src.helpers import (
++from pfsense_mcp_server.helpers import (
+     MAX_OFFSET,
+     MAX_PAGE,
+     create_pagination,
+diff --git a/tests/test_middleware_health.py b/tests/test_middleware_health.py
+index 7de7723..8f9eafd 100644
+--- a/tests/test_middleware_health.py
++++ b/tests/test_middleware_health.py
+@@ -1,6 +1,6 @@
+ """The bearer-auth middleware must answer /health without a token (so container
+ health checks pass) while still 401ing everything else."""
+-from src.middleware import BearerAuthMiddleware
++from pfsense_mcp_server.middleware import BearerAuthMiddleware
+ 
+ _TOKEN = "g7Qx2mVr8ThLpZ4wNc0aBdEf"
+ 
+diff --git a/tests/test_query_filter.py b/tests/test_query_filter.py
+index 0972a20..26b67ce 100644
+--- a/tests/test_query_filter.py
++++ b/tests/test_query_filter.py
+@@ -5,7 +5,7 @@ The pfSense query engine's ``infer_type`` only coerces the lowercase strings
+ non-empty string is truthy). So ``str(True)`` -> ``"True"`` silently inverts a
+ boolean query. These tests pin the corrected serialization.
+ """
+-from src.models import QueryFilter
++from pfsense_mcp_server.models import QueryFilter
+ 
+ 
+ class TestBooleanSerialization:
+diff --git a/tests/test_read_only_mode.py b/tests/test_read_only_mode.py
+index 39b44d2..32360c4 100644
+--- a/tests/test_read_only_mode.py
++++ b/tests/test_read_only_mode.py
+@@ -11,14 +11,20 @@ Regression context, two bugs this guards against:
+ - The replacement first ran the reduction (an ``asyncio.run``) at *import* time;
+   on Python 3.11 that can deadlock against the import lock. The reduction now
+   runs from ``main()`` after imports complete. These tests exercise both the
+-  filter result and a plain ``import src.main`` staying trivial.
++  filter result and a plain ``import pfsense_mcp_server.main`` staying trivial.
+ """
+ 
+ import os
+ import subprocess
+ import sys
++from pathlib import Path
+ 
+-# Env that lets src.main import without a real pfSense (matches conftest values).
++# src-layout: the package is src/pfsense_mcp_server, so child interpreters need
++# src/ on sys.path. pytest's `pythonpath = ["src"]` only patches the parent
++# process — it is not inherited by `subprocess`.
++_SRC_DIR = Path(__file__).resolve().parents[1] / "src"
++
++# Env that lets pfsense_mcp_server.main import without a real pfSense (matches conftest values).
+ _BASE_ENV = {
+     "PFSENSE_URL": "https://192.0.2.1",
+     "PFSENSE_API_KEY": "test-key",
+@@ -48,6 +54,9 @@ def _clean_env(read_only: bool, extra: dict | None = None) -> dict:
+     }
+     env.update(_BASE_ENV)
+     env["MCP_READ_ONLY"] = "true" if read_only else "false"
++    env["PYTHONPATH"] = os.pathsep.join(
++        [str(_SRC_DIR)] + ([env["PYTHONPATH"]] if env.get("PYTHONPATH") else [])
++    )
+     env.update(extra or {})
+     return env
+ 
+@@ -64,14 +73,14 @@ def _run(code: str, read_only: bool, extra: dict | None = None):
+ 
+ 
+ def test_import_is_trivial_in_read_only_mode():
+-    """Importing src.main must not crash or hang even with MCP_READ_ONLY=true.
++    """Importing pfsense_mcp_server.main must not crash or hang even with MCP_READ_ONLY=true.
+ 
+     Guards the FastMCP-3 AttributeError and the import-time asyncio deadlock:
+     import now has no read-only side effect at all.
+     """
+-    result = _run("import src.main", read_only=True)
++    result = _run("import pfsense_mcp_server.main", read_only=True)
+     assert result.returncode == 0, (
+-        "importing src.main with MCP_READ_ONLY=true failed:\n" + result.stderr
++        "importing pfsense_mcp_server.main with MCP_READ_ONLY=true failed:\n" + result.stderr
+     )
+     assert "AttributeError" not in result.stderr
+ 
+@@ -79,9 +88,9 @@ def test_import_is_trivial_in_read_only_mode():
+ def test_filter_keeps_read_tools_and_drops_destructive():
+     """apply_read_only_filter() keeps read-level tools and removes the rest."""
+     code = (
+-        "import asyncio, src.main\n"
+-        "removed = src.main.apply_read_only_filter()\n"
+-        "from src.server import mcp\n"
++        "import asyncio, pfsense_mcp_server.main\n"
++        "removed = pfsense_mcp_server.main.apply_read_only_filter()\n"
++        "from pfsense_mcp_server.server import mcp\n"
+         "names = {t.name for t in asyncio.run(mcp.local_provider.list_tools())}\n"
+         "assert 'search_firewall_rules' in names, 'read tool missing'\n"
+         "assert 'delete_firewall_rule' not in names, 'destructive tool survived'\n"
+@@ -98,9 +107,9 @@ def test_filter_keeps_read_tools_and_drops_destructive():
+ def test_filter_is_noop_and_full_set_registered_without_read_only():
+     """Without read-only, the filter removes nothing and all tools remain."""
+     code = (
+-        "import asyncio, src.main\n"
+-        "removed = src.main.apply_read_only_filter()\n"
+-        "from src.server import mcp\n"
++        "import asyncio, pfsense_mcp_server.main\n"
++        "removed = pfsense_mcp_server.main.apply_read_only_filter()\n"
++        "from pfsense_mcp_server.server import mcp\n"
+         "total = len(asyncio.run(mcp.local_provider.list_tools()))\n"
+         "print(removed, total)\n"
+     )
+@@ -116,10 +125,10 @@ def test_filter_is_noop_and_full_set_registered_without_read_only():
+ # ---------------------------------------------------------------------------
+ 
+ _LOG_FILE_TOOL_CODE = (
+-    "import asyncio, src.main\n"
+-    "src.main.apply_read_only_filter()\n"
+-    "removed = src.main.apply_log_files_filter()\n"
+-    "from src.server import mcp\n"
++    "import asyncio, pfsense_mcp_server.main\n"
++    "pfsense_mcp_server.main.apply_read_only_filter()\n"
++    "removed = pfsense_mcp_server.main.apply_log_files_filter()\n"
++    "from pfsense_mcp_server.server import mcp\n"
+     "names = {t.name for t in asyncio.run(mcp.local_provider.list_tools())}\n"
+     "print(removed, 'get_log_file' in names)\n"
+ )
+diff --git a/tests/test_sanitizer_scope.py b/tests/test_sanitizer_scope.py
+index 535dd12..8d523cf 100644
+--- a/tests/test_sanitizer_scope.py
++++ b/tests/test_sanitizer_scope.py
+@@ -4,7 +4,7 @@ values are sent as JSON, not into a shell, and they false-positived on
+ legitimate values like multi-container LDAP DNs."""
+ import pytest
+ 
+-from src.guardrails import sanitize_input, sanitize_parameters
++from pfsense_mcp_server.guardrails import sanitize_input, sanitize_parameters
+ 
+ 
+ @pytest.mark.parametrize("value", [
+diff --git a/tests/test_search_pagination.py b/tests/test_search_pagination.py
+index 0f9b416..e33e61e 100644
+--- a/tests/test_search_pagination.py
++++ b/tests/test_search_pagination.py
+@@ -5,7 +5,11 @@ server-side pagination, silently hiding matches beyond the first page. They now
+ fetch the full window (up to the MAX_PAGE_SIZE cap) whenever a search term is
+ active, so the client-side filter sees every object.
+ """
+-from src.helpers import MAX_PAGE_SIZE, create_pagination, create_search_pagination
++from pfsense_mcp_server.helpers import (
++    MAX_PAGE_SIZE,
++    create_pagination,
++    create_search_pagination,
++)
+ 
+ 
+ class TestCreateSearchPagination:
+@@ -28,7 +32,7 @@ class TestSearchToolUsesFullWindow:
+     async def test_search_dhcp_leases_widens_fetch_when_searching(
+         self, mock_client, mock_make_request, dhcp_leases_response
+     ):
+-        from src.tools.dhcp import search_dhcp_leases
++        from pfsense_mcp_server.tools.dhcp import search_dhcp_leases
+ 
+         mock_make_request.return_value = dhcp_leases_response
+         await search_dhcp_leases(search_term="laptop", page_size=20)
+@@ -38,7 +42,7 @@ class TestSearchToolUsesFullWindow:
+     async def test_search_dhcp_leases_normal_page_without_search(
+         self, mock_client, mock_make_request, dhcp_leases_response
+     ):
+-        from src.tools.dhcp import search_dhcp_leases
++        from pfsense_mcp_server.tools.dhcp import search_dhcp_leases
+ 
+         mock_make_request.return_value = dhcp_leases_response
+         await search_dhcp_leases(page_size=20)
+diff --git a/tests/test_security_hardening.py b/tests/test_security_hardening.py
+index f4b8351..f46a125 100644
+--- a/tests/test_security_hardening.py
++++ b/tests/test_security_hardening.py
+@@ -1,6 +1,6 @@
+ """Tests for v1.2 security hardening: secret redaction and API-key validation."""
+-from src.guardrails import _is_secret_key, _redact_sensitive
+-from src.main import mcp_api_key_error
++from pfsense_mcp_server.guardrails import _is_secret_key, _redact_sensitive
++from pfsense_mcp_server.main import mcp_api_key_error
+ 
+ 
+ class TestSecretRedaction:
+diff --git a/tests/test_version_consistency.py b/tests/test_version_consistency.py
+index 0f70010..6732834 100644
+--- a/tests/test_version_consistency.py
++++ b/tests/test_version_consistency.py
+@@ -9,7 +9,7 @@ import re
+ import tomllib
+ from pathlib import Path
+ 
+-from src.server import VERSION
++from pfsense_mcp_server.server import VERSION
+ 
+ ROOT = Path(__file__).resolve().parent.parent
+ 
+diff --git a/tests/tools/test_aliases.py b/tests/tools/test_aliases.py
+index 765f4cc..604211a 100644
+--- a/tests/tools/test_aliases.py
++++ b/tests/tools/test_aliases.py
+@@ -1,6 +1,6 @@
+-"""Unit tests for alias tools (src/tools/aliases.py)."""
++"""Unit tests for alias tools (src/pfsense_mcp_server/tools/aliases.py)."""
+ 
+-from src.tools.aliases import (
++from pfsense_mcp_server.tools.aliases import (
+     create_alias,
+     delete_alias,
+     manage_alias_addresses,
+diff --git a/tests/tools/test_dhcp.py b/tests/tools/test_dhcp.py
+index 544106a..54f18bc 100644
+--- a/tests/tools/test_dhcp.py
++++ b/tests/tools/test_dhcp.py
+@@ -1,6 +1,6 @@
+-"""Unit tests for DHCP tools (src/tools/dhcp.py)."""
++"""Unit tests for DHCP tools (src/pfsense_mcp_server/tools/dhcp.py)."""
+ 
+-from src.tools.dhcp import (
++from pfsense_mcp_server.tools.dhcp import (
+     create_dhcp_static_mapping,
+     delete_dhcp_static_mapping,
+     get_dhcp_server_config,
+diff --git a/tests/tools/test_diagnostics.py b/tests/tools/test_diagnostics.py
+index 4902076..fd3cfec 100644
+--- a/tests/tools/test_diagnostics.py
++++ b/tests/tools/test_diagnostics.py
+@@ -1,5 +1,5 @@
+ """Tests for diagnostics tools."""
+-from src.tools.diagnostics import get_pf_table, search_pf_tables
++from pfsense_mcp_server.tools.diagnostics import get_pf_table, search_pf_tables
+ 
+ 
+ def _call(mock_make_request):
+diff --git a/tests/tools/test_dns_resolver.py b/tests/tools/test_dns_resolver.py
+index 181ac58..5a05e0f 100644
+--- a/tests/tools/test_dns_resolver.py
++++ b/tests/tools/test_dns_resolver.py
+@@ -1,6 +1,6 @@
+ """Unit tests for DNS Resolver settings tools."""
+ 
+-from src.tools.dns_resolver import update_dns_resolver_settings
++from pfsense_mcp_server.tools.dns_resolver import update_dns_resolver_settings
+ 
+ _update_dns_resolver_settings = update_dns_resolver_settings
+ 
+diff --git a/tests/tools/test_firewall.py b/tests/tools/test_firewall.py
+index 76ea24d..2d589bc 100644
+--- a/tests/tools/test_firewall.py
++++ b/tests/tools/test_firewall.py
+@@ -1,6 +1,6 @@
+-"""Unit tests for firewall tools (src/tools/firewall.py)."""
++"""Unit tests for firewall tools (src/pfsense_mcp_server/tools/firewall.py)."""
+ 
+-from src.tools.firewall import (
++from pfsense_mcp_server.tools.firewall import (
+     apply_firewall_changes,
+     bulk_block_ips,
+     create_firewall_rule_advanced,
+diff --git a/tests/tools/test_firewall_schedules.py b/tests/tools/test_firewall_schedules.py
+index de367a1..25f576d 100644
+--- a/tests/tools/test_firewall_schedules.py
++++ b/tests/tools/test_firewall_schedules.py
+@@ -1,6 +1,6 @@
+-"""Unit tests for firewall schedule tools (src/tools/firewall_schedules.py)."""
++"""Unit tests for firewall schedule tools (src/pfsense_mcp_server/tools/firewall_schedules.py)."""
+ 
+-from src.tools.firewall_schedules import (
++from pfsense_mcp_server.tools.firewall_schedules import (
+     create_firewall_schedule,
+     create_schedule_time_range,
+     update_schedule_time_range,
+diff --git a/tests/tools/test_interfaces.py b/tests/tools/test_interfaces.py
+index 9f1c124..5ce2132 100644
+--- a/tests/tools/test_interfaces.py
++++ b/tests/tools/test_interfaces.py
+@@ -1,8 +1,8 @@
+-"""Unit tests for interface tools (src/tools/interfaces.py)."""
++"""Unit tests for interface tools (src/pfsense_mcp_server/tools/interfaces.py)."""
+ 
+ import inspect
+ 
+-from src.tools.interfaces import (
++from pfsense_mcp_server.tools.interfaces import (
+     delete_interface,
+     search_interface_configs,
+     update_interface,
+diff --git a/tests/tools/test_logs.py b/tests/tools/test_logs.py
+index 3c19da7..211dbd0 100644
+--- a/tests/tools/test_logs.py
++++ b/tests/tools/test_logs.py
+@@ -1,9 +1,9 @@
+-"""Unit tests for log tools (src/tools/logs.py)."""
++"""Unit tests for log tools (src/pfsense_mcp_server/tools/logs.py)."""
+ 
+ import httpx
+ import pytest
+ 
+-from src.tools.logs import (
++from pfsense_mcp_server.tools.logs import (
+     _is_oom_error,
+     analyze_blocked_traffic,
+     get_firewall_log,
+diff --git a/tests/tools/test_nat.py b/tests/tools/test_nat.py
+index 5cd841c..f6d68e9 100644
+--- a/tests/tools/test_nat.py
++++ b/tests/tools/test_nat.py
+@@ -1,6 +1,6 @@
+-"""Unit tests for NAT tools (src/tools/nat.py)."""
++"""Unit tests for NAT tools (src/pfsense_mcp_server/tools/nat.py)."""
+ 
+-from src.tools.nat import (
++from pfsense_mcp_server.tools.nat import (
+     create_nat_port_forward,
+     delete_nat_port_forward,
+     search_nat_port_forwards,
+diff --git a/tests/tools/test_pkg_acme.py b/tests/tools/test_pkg_acme.py
+index 7df237b..0a9afd5 100644
+--- a/tests/tools/test_pkg_acme.py
++++ b/tests/tools/test_pkg_acme.py
+@@ -1,6 +1,6 @@
+-"""Unit tests for ACME package tools (src/tools/pkg_acme.py)."""
++"""Unit tests for ACME package tools (src/pfsense_mcp_server/tools/pkg_acme.py)."""
+ 
+-from src.tools.pkg_acme import (
++from pfsense_mcp_server.tools.pkg_acme import (
+     create_acme_certificate,
+     issue_acme_certificate,
+     manage_acme_certificate_domain,
+diff --git a/tests/tools/test_pkg_haproxy.py b/tests/tools/test_pkg_haproxy.py
+index 0c4dccb..d2b7921 100644
+--- a/tests/tools/test_pkg_haproxy.py
++++ b/tests/tools/test_pkg_haproxy.py
+@@ -1,6 +1,6 @@
+-"""Unit tests for HAProxy package tools (src/tools/pkg_haproxy.py)."""
++"""Unit tests for HAProxy package tools (src/pfsense_mcp_server/tools/pkg_haproxy.py)."""
+ 
+-from src.tools.pkg_haproxy import (
++from pfsense_mcp_server.tools.pkg_haproxy import (
+     create_haproxy_frontend,
+     manage_haproxy_frontend_address,
+     manage_haproxy_frontend_certificate,
+diff --git a/tests/tools/test_services.py b/tests/tools/test_services.py
+index 8eb32d4..3fd12d0 100644
+--- a/tests/tools/test_services.py
++++ b/tests/tools/test_services.py
+@@ -1,6 +1,6 @@
+-"""Unit tests for service tools (src/tools/services.py)."""
++"""Unit tests for service tools (src/pfsense_mcp_server/tools/services.py)."""
+ 
+-from src.tools.services import control_service, search_services
++from pfsense_mcp_server.tools.services import control_service, search_services
+ 
+ _search_services = search_services
+ _control_service = control_service
+diff --git a/tests/tools/test_system.py b/tests/tools/test_system.py
+index c206a6b..b0d13ee 100644
+--- a/tests/tools/test_system.py
++++ b/tests/tools/test_system.py
+@@ -1,6 +1,6 @@
+-"""Unit tests for system tools (src/tools/system.py)."""
++"""Unit tests for system tools (src/pfsense_mcp_server/tools/system.py)."""
+ 
+-from src.tools.system import (
++from pfsense_mcp_server.tools.system import (
+     find_interfaces_by_status,
+     get_arp_table,
+     search_interfaces,
+diff --git a/tests/tools/test_system_advanced.py b/tests/tools/test_system_advanced.py
+index 946c013..d88525f 100644
+--- a/tests/tools/test_system_advanced.py
++++ b/tests/tools/test_system_advanced.py
+@@ -1,11 +1,14 @@
+-"""Unit tests for system_advanced tools (src/tools/system_advanced.py).
++"""Unit tests for system_advanced tools (src/pfsense_mcp_server/tools/system_advanced.py).
+ 
+ Focus on the pfSense REST API wire-format contract: these tools must forward
+ the exact field names the API expects, otherwise values are silently dropped
+ (see issues #7 and #13).
+ """
+ 
+-from src.tools.system_advanced import update_log_settings, update_webgui_settings
++from pfsense_mcp_server.tools.system_advanced import (
++    update_log_settings,
++    update_webgui_settings,
++)
+ 
+ _update_log_settings = update_log_settings
+ _update_webgui_settings = update_webgui_settings
+diff --git a/tests/tools/test_troubleshoot.py b/tests/tools/test_troubleshoot.py
+index 1f3832f..ddef3a9 100644
+--- a/tests/tools/test_troubleshoot.py
++++ b/tests/tools/test_troubleshoot.py
+@@ -5,7 +5,7 @@ gateway-checking diagnostics read runtime status from `/status/gateways` (the
+ `/routing/gateways` config endpoint has no `status` field, so it classified
+ every gateway as "unknown" and appended a false issue).
+ """
+-from src.tools.troubleshoot import (
++from pfsense_mcp_server.tools.troubleshoot import (
+     diagnose_connectivity,
+     diagnose_dns_resolution,
+     diagnose_interface_issues,
+diff --git a/tests/tools/test_utility.py b/tests/tools/test_utility.py
+index f33b837..fec1ced 100644
+--- a/tests/tools/test_utility.py
++++ b/tests/tools/test_utility.py
+@@ -1,8 +1,8 @@
+-"""Unit tests for utility tools (src/tools/utility.py)."""
++"""Unit tests for utility tools (src/pfsense_mcp_server/tools/utility.py)."""
+ 
+ import pytest
+ 
+-from src.tools.utility import (
++from pfsense_mcp_server.tools.utility import (
+     _validate_endpoint,
+     disable_hateoas,
+     enable_hateoas,
