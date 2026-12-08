@@ -4,7 +4,7 @@
 EAPI=8
 
 DISTUTILS_USE_PEP517=hatchling
-PYTHON_COMPAT=( python3_{12..15} )
+PYTHON_COMPAT=( python3_{12..14} )
 
 inherit distutils-r1 pypi
 
@@ -23,11 +23,22 @@ python_test() {
 	${EPYTHON} -c "import fastmcp; print('Import successful')" || die "Import test failed"
 }
 
-RDEPEND=">=dev-python/authlib-1.6.5[${PYTHON_USEDEP}]
-	>=dev-python/cyclopts-4.0.11[${PYTHON_USEDEP}]
+# Mirrors https://pypi.org/pypi/fastmcp-slim/4.0.11/json (S= is fastmcp_slim);
+# the [client,server] extras are taken unconditionally.
+# httpx2 supersedes httpx in the 4.x series: the slim sources import httpx2 only
+# and pkgcheck flags httpx as deprecated.
+# beartype is declared for python_version >= "3.15" only, and PYTHON_COMPAT
+# stops at 3.14, so it is deliberately absent here.
+# dev-python/pydantic[email] has no useflag in this tree, so the extra is
+# spelled out as dev-python/email-validator (the fastapi ebuilds do the same).
+RDEPEND="
+	>=dev-python/authlib-1.6.11[${PYTHON_USEDEP}]
+	>=dev-python/cyclopts-4.0.0[${PYTHON_USEDEP}]
+	dev-python/email-validator[${PYTHON_USEDEP}]
 	>=dev-python/exceptiongroup-1.2.2[${PYTHON_USEDEP}]
-	>=dev-python/httpx-0.28.1[${PYTHON_USEDEP}]
-	<dev-python/httpx-1.0[${PYTHON_USEDEP}]
+	>=dev-python/griffelib-2.0.0[${PYTHON_USEDEP}]
+	>=dev-python/httpx2-2.5.0[${PYTHON_USEDEP}]
+	>=dev-python/joserfc-1.5.0[${PYTHON_USEDEP}]
 	>=dev-python/jsonref-1.1.0[${PYTHON_USEDEP}]
 	>=dev-python/jsonschema-path-0.3.4[${PYTHON_USEDEP}]
 	>=dev-python/mcp-2.0.0[${PYTHON_USEDEP}]
@@ -35,18 +46,22 @@ RDEPEND=">=dev-python/authlib-1.6.5[${PYTHON_USEDEP}]
 	>=dev-python/mcp-types-2.0.0[${PYTHON_USEDEP}]
 	<dev-python/mcp-types-3.0.0[${PYTHON_USEDEP}]
 	>=dev-python/openapi-pydantic-0.5.1[${PYTHON_USEDEP}]
-	>=dev-python/opentelemetry-api-1.20.0[${PYTHON_USEDEP}]
+	>=dev-python/opentelemetry-api-1.28.0[${PYTHON_USEDEP}]
 	>=dev-python/packaging-24.0[${PYTHON_USEDEP}]
-	>=dev-python/platformdirs-4.0.11[${PYTHON_USEDEP}]
-	>=dev-python/py-key-value-aio-0.4.4[${PYTHON_USEDEP}]
+	>=dev-python/platformdirs-4.0.0[${PYTHON_USEDEP}]
+	>=dev-python/py-key-value-aio-0.4.4[filetree,keyring,memory,${PYTHON_USEDEP}]
 	<dev-python/py-key-value-aio-0.5.0[${PYTHON_USEDEP}]
-	>=dev-python/pydantic-2.11.7[${PYTHON_USEDEP}]
+	>=dev-python/pydantic-2.12.0[${PYTHON_USEDEP}]
+	>=dev-python/pydantic-settings-2.0.0[${PYTHON_USEDEP}]
 	>=dev-python/pyperclip-1.9.0[${PYTHON_USEDEP}]
 	>=dev-python/python-dotenv-1.1.0[${PYTHON_USEDEP}]
+	>=dev-python/python-multipart-0.0.26[${PYTHON_USEDEP}]
 	>=dev-python/pyyaml-6.0[${PYTHON_USEDEP}]
 	<dev-python/pyyaml-7.0[${PYTHON_USEDEP}]
 	>=dev-python/rich-13.9.4[${PYTHON_USEDEP}]
-	>=dev-python/uncalled-for-0.2.0[${PYTHON_USEDEP}]
+	>=dev-python/starlette-1.0.1[${PYTHON_USEDEP}]
+	>=dev-python/typing-extensions-4.0.0[${PYTHON_USEDEP}]
+	>=dev-python/uncalled-for-0.4.0[${PYTHON_USEDEP}]
 	>=dev-python/uvicorn-0.35[${PYTHON_USEDEP}]
 	>=dev-python/watchfiles-1.0.0[${PYTHON_USEDEP}]
 	>=dev-python/websockets-15.0.1[${PYTHON_USEDEP}]"
