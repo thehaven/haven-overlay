@@ -93,7 +93,7 @@ python_compile() {
 	distutils-r1_python_compile
 	# CLIPKG-01: RDEPEND must match the Requires-Dist metadata. This runs in
 	# the compile phase, not python_test(), because the package installs with
-	# USE=-test and python_test() then never runs (that is how 0.3.0 shipped
+	# USE=-test and python_test() then never runs (an early release shipped
 	# with 6 of 11 runtime dependencies).
 	printf '%s\n' "${RDEPEND}" > "${T}/rdepend.txt"
 	"${PYTHON}" "${FILESDIR}/ebuild_deps.py" check \
@@ -104,6 +104,13 @@ python_compile() {
 
 python_test() {
 	# Run unit tests only; skip slow/integration/network/smoke markers.
+	# `not allow_network` is required, not decorative: three tests in
+	# tests/audiobookshelf/test_normalize.py::TestProbeFeed opt out of the
+	# autouse no-network guard with the `allow_network` marker, so without this
+	# clause they hit live RSS (NPR's Planet Money feed) under portage's
+	# network-sandbox and fail. The repo's own `make test-unit` excludes the
+	# same set; the override-ini below clears pyproject's addopts, so this
+	# expression is the only filter that applies here.
 	# Override pyproject addopts (coverage + fail_under) and filterwarnings=error
 	# which are fragile in the ebuild sandbox.
 	#
@@ -118,14 +125,20 @@ python_test() {
 	# in python_compile() instead, because this phase does not run with
 	# USE=-test.
 	#
-	# Import smoke. The 0.3.0 defect was an import-time
-	# ModuleNotFoundError, so prove the CLI and audiobookshelf entry modules
-	# import. Inline rather than a pytest module: it is a second, independent
-	# gate that does not depend on pytest collection, so it still runs when the
-	# marker filter would deselect it or a collection error would abort the
-	# suite. v0.3.1 additionally ships an equivalent archived test
-	# (tests/test_import_smoke.py). BOOKDOCTOR_STATE_ROOT keeps dedupe.py's
-	# import-time state_dir() inside ${T} instead of the build tree.
+	# Import smoke. An early release shipped an import-time
+	# ModuleNotFoundError that every other gate passed, so prove the CLI and
+	# audiobookshelf entry modules import. Inline rather than a pytest module:
+	# it is a second, independent gate that does not depend on pytest
+	# collection, so it still runs when the marker filter would deselect it or
+	# a collection error would abort the suite. The archive also ships an
+	# equivalent pytest gate (tests/test_import_smoke.py).
+	#
+	# BOOKDOCTOR_STATE_ROOT is belt-and-braces, not a current requirement:
+	# nothing resolves state_root() at import time any more, and
+	# bookdoctor.paths.state_root() degrades to a per-user directory when there
+	# is no pyproject.toml ancestor rather than resolving into site-packages.
+	# Pinning ${T}/state keeps any such resolution inside the sandbox's
+	# writable temp tree instead of the build tree or the build user's $HOME.
 	BOOKDOCTOR_STATE_ROOT="${T}/state" \
 		"${EPYTHON}" -c 'import bookdoctor.cli, bookdoctor.audiobookshelf' \
 		|| die "import smoke test failed"
@@ -139,7 +152,7 @@ python_test() {
 		)
 	fi
 	epytest \
-		-m "not slow and not integration and not network and not smoke" \
+		-m "not slow and not integration and not network and not allow_network and not smoke" \
 		-p no:hydra_pytest \
 		--override-ini="addopts=" \
 		--override-ini="filterwarnings=" \
@@ -158,10 +171,12 @@ python_test() {
 # The normative gates are python_compile() (RDEPEND parity) and python_test()
 # (import smoke).
 #
-# It deliberately does not run `bookdoctor --help`: the installed layout
-# additionally requires $BOOKDOCTOR_STATE_ROOT because of a separate
-# RepoRootNotFoundError (bookdoctor/paths.py), and this probe must test the
-# dependency contract, not that unrelated defect.
+# It deliberately does not run `bookdoctor --help`: this probe is scoped to the
+# dependency contract, and `--help` additionally walks for a repository root
+# (bookdoctor.paths.repo_root_or_none). That walk no longer raises in an
+# installed layout — state_root() degrades to a per-user directory and the
+# parser reports the root as unknown — so keeping --help out of this probe is
+# scope, not a workaround for a defect.
 _bookdoctor_postinst_probe() {
 	local out
 	if ! out=$( "${PYTHON}" -c 'import mutagen, jinja2, jwt, defusedxml, cryptography, bookdoctor.tag_editor' 2>&1 ); then
