@@ -35,7 +35,7 @@ KEYWORDS="~amd64"
 # See the successor's pkg_postinst migration notice and the upstream guide:
 # https://github.com/awslabs/mcp/blob/main/src/aws-api-mcp-server/MIGRATION.md
 
-IUSE="ai-compressor alertmanager analyzer aws brave-search chrome-devtools-mcp composio context7 cortex desktop-commander docfork docker fetch filesystem forge gemini-deepsearch git github github-mcp-server gitlab gitmcp grafana headroom jc karakeep kubernetes librenms linkedin markdownlint mediawiki mem0 mesh network-tools obsidian opentofu pagerduty paperclip pass perplexity perplexity-ask perplexity-community pfsense playwright plur postgres powerpoint pytest ripgrep sentry serena sequential-thinking skillspector slack stele task-manager terraform time tree-sitter +wcgw wikipedia"
+IUSE="ai-compressor alertmanager analyzer aws brave-search chrome-devtools-mcp composio context7 cortex desktop-commander docfork docker fetch filesystem forge gemini-deepsearch git github github-mcp-server gitlab gitmcp grafana headroom jc karakeep kubernetes librenms linkedin litellm markdownlint mediawiki mem0 mesh network-tools obsidian opentofu pagerduty paperclip pass perplexity perplexity-ask perplexity-community pfsense playwright plur postgres powerpoint pytest ripgrep sentry serena sequential-thinking skillspector slack stele task-manager terraform time tree-sitter +wcgw wikipedia"
 
 RDEPEND="
 	ai-compressor? ( app-misc/ai-compressor )
@@ -66,6 +66,7 @@ RDEPEND="
 	kubernetes? ( dev-util/mcp-server-kubernetes )
 	librenms? ( dev-python/clr-librenms-mcp )
 	linkedin? ( dev-util/mcp-server-linkedin )
+	litellm? ( dev-util/litellm-admin-mcp )
 	markdownlint? ( dev-util/mcp-server-markdownlint )
 	mediawiki? ( dev-util/mediawiki-mcp-server )
 	mem0? ( app-misc/mem0-mcp )
