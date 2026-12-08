@@ -44,6 +44,7 @@ dev-util/mcp-meta:pass - Pull in pass MCP
 dev-util/mcp-meta:perplexity - Pull in perplexity MCP
 dev-util/mcp-meta:perplexity-ask - Pull in perplexity-ask MCP
 dev-util/mcp-meta:perplexity-community - Pull in perplexity-community MCP
+dev-util/mcp-meta:pfsense - Pull in pfsense MCP
 dev-util/mcp-meta:playwright - Pull in playwright MCP
 dev-util/mcp-meta:plur - Pull in plur MCP
 dev-util/mcp-meta:postgres - Pull in postgres MCP
