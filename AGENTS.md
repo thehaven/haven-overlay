@@ -412,6 +412,38 @@ or doesn't notice the rename at all (until the next `emerge --pretend
   (e.g. for repos whose asset URLs are not derivable from the version
   tag). One file per package.
 
+## New MCP servers go into mcp-meta in the same change
+
+Every new MCP server packaged in this overlay **must** be wired into
+[`dev-util/mcp-meta`](dev-util/mcp-meta/) in the same change that adds it —
+never as a follow-up, never "later". `mcp-meta` is the virtual users select
+servers from, so an unwired package is invisible: nobody finds it, nobody
+installs it, and the ebuild rots unnoticed.
+
+Four edits, all in the commit that adds the package:
+
+1. **IUSE flag** — the short product name, not the package name, in
+   alphabetical order (`pfsense`, not `pfsense-mcp-server`).
+2. **RDEPEND** — the gated atom `<flag>? ( <category>/<package> )` in the
+   alphabetical slot that matches the IUSE position.
+3. **`profiles/use.local.desc`** — one line,
+   `dev-util/mcp-meta:<flag> - Pull in <flag> MCP`, in the same slot.
+4. **Revision bump** — copy the current mcp-meta ebuild to the next `-rN`
+   and `git rm` the previous revision. One ebuild per version; never leave
+   two revisions side by side.
+
+Prove the wiring in both directions before committing:
+
+```bash
+# must list the new server
+sudo -n env USE=<flag>  emerge --pretend --autounmask-write=n '=dev-util/mcp-meta-<version>'
+# must not list it
+sudo -n env USE=-<flag> emerge --pretend --autounmask-write=n '=dev-util/mcp-meta-<version>'
+```
+
+Worked examples: `pfsense` → `dev-util/pfsense-mcp-server`, `litellm` →
+`dev-util/litellm-admin-mcp`.
+
 ## Quick commands (overlay-specific, not in the skill)
 
 ```bash
