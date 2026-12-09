@@ -10,7 +10,12 @@ inherit distutils-r1 optfeature
 
 DESCRIPTION="Layered book fingerprinting, validation and metadata repair for ebook libraries"
 HOMEPAGE="https://gitlab-ee.thehavennet.org.uk/haven/book-doctor"
-SRC_URI="https://gitlab-ee.thehavennet.org.uk/haven/${PN}/-/archive/v${PV}/${PN}-v${PV}.tar.gz"
+# GitLab generates tag archives on demand, so the URI extension selects the
+# compression. .tar.bz2 is honoured (verified: `file` reports "bzip2 compressed
+# data, block size = 900k" and `bzip2 -tv` says ok) and is 2316987 B against
+# 3081980 B for the .tar.gz — 24.8% smaller for the identical 2516-entry tree.
+# PKG-1 in files/PKGCHECK-TRIAGE.md; pkgcheck's BetterCompressionUri asked for it.
+SRC_URI="https://gitlab-ee.thehavennet.org.uk/haven/${PN}/-/archive/v${PV}/${PN}-v${PV}.tar.bz2"
 
 S="${WORKDIR}/${PN}-v${PV}"
 
@@ -21,15 +26,21 @@ IUSE="test"
 RESTRICT="!test? ( test )"
 
 # dev-python/httpx is deprecated in the master tree (profiles/package.deprecated,
-# 2026-04-01) because upstream stopped accepting bug reports — a policy stance,
-# not a rename or an API break. It stays: book-doctor imports the `httpx` module
-# in 54 places and declares httpx>=0.27, and 69 ebuilds in the master tree still
-# depend on it. dev-python/httpx2 is the Pydantic fork and installs only the
-# `httpx2` module; its alias_httpx() is opt-in (no .pth shim), so swapping the
-# atom would satisfy pkgcheck and break `import httpx` at runtime. The RDEPEND
-# parity check in python_compile() would also reject an httpx2 atom, since it
-# does not match the upstream Requires-Dist name. pkgcheck's DeprecatedDep
-# warning is expected until upstream migrates.
+# line 78, entry dated 2026-04-01, rationale
+# https://github.com/encode/httpx/discussions/3784) because upstream stopped
+# accepting bug reports — a policy stance, not a rename or an API break. That file
+# is the whole origin of pkgcheck's DeprecatedDep warning (MetadataCheck reads
+# target_repo.deprecated), and the entry is package-level, so it survives version
+# bumps: dev-python/httpx-0.29.0 is in the tree and still flagged. It stays:
+# book-doctor imports the `httpx` module in 27 modules (29 import lines) and
+# declares httpx>=0.27, and 81 ebuilds in the master tree still depend on it.
+# dev-python/httpx2 is the Pydantic fork and installs only the `httpx2`/`httpcore2`
+# modules; its alias_httpx() is opt-in (no .pth shim) and its own docstring says
+# "Libraries should never call this", so swapping the atom would satisfy pkgcheck
+# and break `import httpx` at runtime. The RDEPEND parity check in python_compile()
+# would also reject an httpx2 atom, since it does not match the upstream
+# Requires-Dist name. pkgcheck's DeprecatedDep warning is expected until
+# book-doctor migrates. PKG-3 in files/PKGCHECK-TRIAGE.md.
 RDEPEND="
 	$(python_gen_cond_dep '
 		>=dev-python/imagehash-4.3[${PYTHON_USEDEP}]
@@ -54,6 +65,22 @@ BDEPEND="
 		')
 	)
 "
+
+# PKG-2 in files/PKGCHECK-TRIAGE.md. distutils_enable_tests must stay below this
+# assignment: it reads EPYTEST_PLUGINS to build the test BDEPEND.
+#
+# EAPI 8 leaves EPYTEST_PLUGIN_AUTOLOAD=1 when EPYTEST_PLUGINS is unset
+# (python-utils-r1.eclass:_set_epytest_plugins), so pytest autoloads every
+# pytest11 entry point present in the build environment. On the dev host that set
+# is pkgcore, langsmith_plugin, hydra_pytest, asyncio, anyio and respx — none of
+# which this suite uses; hydra_pytest is exactly what the "-p no:hydra_pytest"
+# argument below exists to suppress. Declaring the array pins autoloading off
+# (EPYTEST_PLUGIN_AUTOLOAD defaults to empty) and loads the one plugin the suite
+# does need: pyproject sets asyncio_mode = "auto" and 111 test functions are
+# `async def`, with no async hook in tests/conftest.py. Setting this array also
+# makes distutils-r1 add dev-python/pytest-asyncio[${PYTHON_USEDEP}] to the test
+# BDEPEND, so do not list it manually above.
+EPYTEST_PLUGINS=( pytest-asyncio )
 
 distutils_enable_tests pytest
 
