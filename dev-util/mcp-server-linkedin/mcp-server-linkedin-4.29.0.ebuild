@@ -10,6 +10,9 @@ inherit distutils-r1
 DESCRIPTION="MCP server for LinkedIn profile, company, and job scraping"
 HOMEPAGE="https://github.com/stickerdaniel/linkedin-mcp-server"
 SRC_URI="https://github.com/stickerdaniel/linkedin-mcp-server/archive/v${PV}.tar.gz -> ${P}.tar.gz"
+# The GitHub archive for repo "linkedin-mcp-server" unpacks to
+# linkedin-mcp-server-${PV}, not the PN-based ${P} Portage assumes by default.
+S="${WORKDIR}/linkedin-mcp-server-${PV}"
 
 LICENSE="Apache-2.0"
 SLOT="0"
@@ -53,9 +56,11 @@ RDEPEND="
 
 src_install() {
 	distutils-r1_src_install
-	python_scriptinto /usr/bin
-	python_doscript "${BUILD_DIR}"/scripts-*/linkedin-mcp-server
-	python_doscript "${BUILD_DIR}"/scripts-*/linkedin-scraper-mcp
+	# Upstream ships the console script via [project.scripts] as
+	# mcp-server-linkedin; the historical names below are kept as
+	# symlinks because client configs and pkg_postinst reference them.
+	dosym mcp-server-linkedin /usr/bin/linkedin-mcp-server
+	dosym mcp-server-linkedin /usr/bin/linkedin-scraper-mcp
 }
 
 pkg_postinst() {
