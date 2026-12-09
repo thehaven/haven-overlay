@@ -16,6 +16,18 @@ LICENSE="MIT"
 SLOT="0"
 KEYWORDS="~amd64"
 
+# r2: dual-major mcp compatibility. Upstream v0.25.1 imports
+# mcp.server.fastmcp.FastMCP, which mcp 2.x removed (it moved to
+# mcp.server.mcpserver.MCPServer). The patch resolves the right module at
+# import time, binds the streamable-HTTP transport settings where each major
+# expects them, and adapts the lowlevel-server hooks mcp 2.x renamed.
+# Behaviour under mcp 1.x is unchanged.
+#
+# This lets the package build and run against either major. The mcp atom
+# below stays pinned to <dev-python/mcp-2 pending the fleet cutover, so the
+# patch is a forward-compatibility enablement, not a dependency change.
+PATCHES=( "${FILESDIR}/${P}-mcp2-compat.patch" )
+
 # r1 replaces the git-r3 checkout with the pinned release tarball so the
 # build has a checksummed distfile (Manifest) and needs no network access
 # during src_unpack. The -9999 ebuild remains the git-r3 live build, so
