@@ -1,0 +1,21 @@
+diff --git a/overrides/typing_utils.py b/overrides/typing_utils.py
+index f628d40..15ab796 100644
+--- a/overrides/typing_utils.py
++++ b/overrides/typing_utils.py
+@@ -47,12 +47,15 @@
+     typing.Set: set,
+     typing.Dict: dict,
+     typing.Tuple: tuple,
+-    typing.ByteString: bytes,  # https://docs.python.org/3/library/typing.html#typing.ByteString
+     typing.Callable: collections.abc.Callable,
+     typing.Sequence: collections.abc.Sequence,
+     type(None): None,
+ }
+ 
++if hasattr(typing, "ByteString"):
++    # https://docs.python.org/3/library/typing.html#typing.ByteString
++    BUILTINS_MAPPING[typing.ByteString] = bytes
++
+ STATIC_SUBTYPE_MAPPING: typing.Dict[type, typing.Type] = {
+     io.TextIOWrapper: typing.TextIO,
+     io.TextIOBase: typing.TextIO,

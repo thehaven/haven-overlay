@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE pkgmetadata SYSTEM "https://www.gentoo.org/dtd/metadata.dtd">
+<pkgmetadata>
+	<maintainer type="person">
+		<email>haven@thehavennet.org.uk</email>
+		<name>Haven</name>
+	</maintainer>
+	<longdescription lang="en">
+		Provides the @override and @final decorators from the standard library's typing
+		module for Python releases that predate them, raising TypeError at import time
+		when a subclass method's signature differs from the method it claims to override.
+		Ships a py.typed marker for static type checkers.
+	</longdescription>
+	<upstream>
+		<remote-id type="github">mkorpela/overrides</remote-id>
+		<remote-id type="pypi">overrides</remote-id>
+	</upstream>
+</pkgmetadata>
