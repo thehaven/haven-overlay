@@ -16,6 +16,14 @@ KEYWORDS="~amd64"
 
 IUSE="dashboard"
 
+# Upstream 2.1.0 pins mcp==2.2.0, but the fleet is held on mcp 1.x by the
+# >=dev-python/mcp-2.0.0 mask in /etc/portage/package.mask (mcp 2.x breaks
+# mcp-mesh and the FastMCP-importing packages). The mcp-1.x-compat patch in
+# PATCHES rewrites serena's mcp.server.mcpserver imports to the 1.x
+# mcp.server.fastmcp paths, so the patch only works against the 1.x module
+# layout. The <dev-python/mcp-2 cap below and the patch are a matched pair:
+# drop both together when the mcp 2 cutover lands and upstream's 2.x imports
+# can be restored untouched.
 RDEPEND="
 	dev-python/anthropic[${PYTHON_USEDEP}]
 	dev-python/beautifulsoup4[${PYTHON_USEDEP}]
@@ -26,7 +34,7 @@ RDEPEND="
 	dev-python/jinja2[${PYTHON_USEDEP}]
 	dev-python/joblib[${PYTHON_USEDEP}]
 	dev-python/lsprotocol[${PYTHON_USEDEP}]
-	dev-python/mcp[${PYTHON_USEDEP}]
+	<dev-python/mcp-2[${PYTHON_USEDEP}]
 	dev-python/oslex[${PYTHON_USEDEP}]
 	dev-python/overrides[${PYTHON_USEDEP}]
 	dev-python/pathspec[${PYTHON_USEDEP}]
