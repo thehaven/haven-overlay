@@ -1,12 +1,14 @@
 # pkgcheck triage — app-misc/book-doctor
 
 `pkgcheck scan app-misc/book-doctor` — pkgcheck 0.10.50, ::gentoo synced
-2026-11-27, tree state `book-doctor-0.3.3`. Triaged 2026-12-09.
+2026-11-27, tree state at triage `book-doctor-0.3.3`. Triaged 2026-12-09 and
+re-scanned against `book-doctor-0.3.4` the same day.
 
 `SizeViolation` only appears on the **package** target: it is emitted by
 `PkgDirCheck`, whose source is `sources.PackageRepoSource`
-(`pkgcheck/checks/pkgdir.py:197`). So `pkgcheck scan <one .ebuild>` reports
-four findings and `pkgcheck scan app-misc/book-doctor` reports five.
+(`pkgcheck/checks/pkgdir.py:197`). Counting before the PKG-1 and PKG-2 fixes,
+`pkgcheck scan <one .ebuild>` reported four findings and the package target
+five; after them those two targets report two and three (Re-scan below).
 
 | ID | Finding | Verdict | Evidence | Actionable when |
 |----|---------|---------|----------|-----------------|
@@ -38,13 +40,23 @@ the phase). That is how PKG-2's host-dependent plugin set went unnoticed.
 
 ## Re-scan after the fixes
 
-`pkgcheck scan app-misc/book-doctor` now reports:
+Measured against `book-doctor-0.3.4` with pkgcheck 0.10.50. The ebuild target:
 
 ```
-SizeViolation: 'files/ebuild_deps.py' exceeds 20.0 KiB in size; 25.0 KiB total
-DeprecatedDep: version 0.3.3: BDEPEND: deprecated dependency: >=dev-python/httpx-0.28[...]
-DeprecatedDep: version 0.3.3: RDEPEND: deprecated dependency: >=dev-python/httpx-0.28[...]
+app-misc/book-doctor
+  DeprecatedDep: version 0.3.4: BDEPEND: deprecated dependency: >=dev-python/httpx-0.28[...]
+  DeprecatedDep: version 0.3.4: RDEPEND: deprecated dependency: >=dev-python/httpx-0.28[...]
 ```
 
-`BetterCompressionUri` and `EPyTestPluginsSuggestion` are gone; the three
-remaining lines are the recorded dispositions PKG-3a/3b/4.
+and the package target, which adds the `$FILESDIR` size rule:
+
+```
+app-misc/book-doctor
+  SizeViolation: 'files/ebuild_deps.py' exceeds 20.0 KiB in size; 25.0 KiB total
+  DeprecatedDep: version 0.3.4: BDEPEND: deprecated dependency: >=dev-python/httpx-0.28[...]
+  DeprecatedDep: version 0.3.4: RDEPEND: deprecated dependency: >=dev-python/httpx-0.28[...]
+```
+
+`BetterCompressionUri` and `EPyTestPluginsSuggestion` are gone from both
+targets; the lines above are the recorded dispositions PKG-3a/3b/4, unchanged
+by the version bump.
