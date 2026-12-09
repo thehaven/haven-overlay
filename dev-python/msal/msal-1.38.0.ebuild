@@ -15,11 +15,14 @@ LICENSE="MIT"
 SLOT="0"
 KEYWORDS="~amd64"
 
+# Upstream requires pyjwt[crypto]>=1.0.0. ::gentoo's dev-python/pyjwt declares
+# no crypto USE flag (cryptography is only an optfeature there), so the extra
+# is expressed as the explicit dev-python/cryptography atoms below.
 RDEPEND="
 	<dev-python/requests-3[${PYTHON_USEDEP}]
 	>=dev-python/requests-2.0[${PYTHON_USEDEP}]
 	<dev-python/pyjwt-3[${PYTHON_USEDEP}]
-	>=dev-python/pyjwt-1.0[${PYTHON_USEDEP},crypto]
+	>=dev-python/pyjwt-1.0[${PYTHON_USEDEP}]
 	<dev-python/cryptography-51[${PYTHON_USEDEP}]
 	>=dev-python/cryptography-2.5[${PYTHON_USEDEP}]
 "
