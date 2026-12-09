@@ -1,0 +1,32 @@
+diff --git a/src/workflow/coder-settlement.ts b/src/workflow/coder-settlement.ts
+index 3333333..4444444 100644
+--- a/src/workflow/coder-settlement.ts
++++ b/src/workflow/coder-settlement.ts
+@@ -1181,6 +1181,26 @@
+ 				const observed =
+ 					wal.observedFiles ??
+ 					(await scopedObservedFiles(worktree.worktreePath, wal.context));
++				// STOPGAP (salman-homebrew-tap): a DISPATCHED WAL with no merge
++				// provenance whose lane worktree and lane branch are both gone
++				// is a provably dead dispatch. scopedObservedFiles returns null
++				// for the missing checkout, so the RECOVERY_UNCERTAIN throw
++				// below fires before the SOURCE_WORKTREE_GONE self-heal is ever
++				// reachable — a recovery dead-end (observed 2026-11-02 on
++				// NightForge-Distro task 1.1 and stele tasks 2.6/6.1).
++				// selfHealMissingLaneWorktree is a no-op (returns false) while
++				// the worktree or branch still exists, so this is safe.
++				if (
++					await selfHealMissingLaneWorktree(
++						directory,
++						filePath,
++						taskId,
++						wal.transitionId,
++						worktree,
++						'lane worktree and branch are absent',
++					)
++				)
++					return null;
+ 				if (observed === null) {
+ 					throw new Error(
+ 						`CODER_SETTLEMENT_RECOVERY_UNCERTAIN: transition ${wal.transitionId} for isolated task ${taskId} could not attribute worktree changes to the declared scope (${filePath}, state ${wal.state}). Run /swarm recover ${taskId} (or /swarm reset-session), then retry; do not remove the WAL by hand.`,
+

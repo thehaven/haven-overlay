@@ -1,0 +1,17 @@
+diff --git a/src/sandbox/macos/sandbox-exec-executor.ts b/src/sandbox/macos/sandbox-exec-executor.ts
+index 1111111..2222222 100644
+--- a/src/sandbox/macos/sandbox-exec-executor.ts
++++ b/src/sandbox/macos/sandbox-exec-executor.ts
+@@ -531,7 +531,11 @@
+ 			DYLD_FRAMEWORK_PATH: null,
+ 			DYLD_ROOT_PATH: null,
+ 			DYLD_FORCE_FLAT_NAMESPACE: null,
+-			PATH: '/usr/bin:/bin:/usr/sbin:/sbin',
++			// Deliberate local deviation (salman-homebrew-tap): no PATH pin.
++			// The profile's (allow default) already permits exec of any
++			// absolute path, so pinning PATH to base-OS directories adds no
++			// real containment while breaking Homebrew tooling
++			// (brew/gh/uv/make/bun/node) inside every wrapped command.
+ 		};
+ 	}
+ }

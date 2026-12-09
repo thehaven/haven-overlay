@@ -1,0 +1,40 @@
+diff --git a/src/hooks/guardrails/tool-before.ts b/src/hooks/guardrails/tool-before.ts
+index 1111111..2222222 100644
+--- a/src/hooks/guardrails/tool-before.ts
++++ b/src/hooks/guardrails/tool-before.ts
+@@ -1894,6 +1894,19 @@
+ 						: resolveActiveScopeBindingObserving(sessionID)
+ 					: null;
+ 
++			// LOCAL DEVIATION (salman-homebrew-tap, 2026-11-18): read-only inline-eval
++			// relaxation. The fail-closed interpreter-eval block below rejects every
++			// inspectable `python|node|deno|bun` one-liner whose writes cannot be
++			// statically resolved — including pure read-only JSON/CSV inspection,
++			// the most common lane command. When the eval is in the inspectable
++			// capability class (inline source extracted, not an opaque
++			// -EncodedCommand / nested-block payload) and the command carries no
++			// write/delete marker, it cannot mutate the filesystem, so admit it.
++			// Opaque classes and any write marker stay blocked. Mirrors the
++			// 2026-10-16 opencode2 shell patch.
++			const evalReadOnlyRelaxMarkers =
++				/open\s*\(\s*[^,)]*\s*,\s*['\"][^'\"]*[wax+][^'\"]*['\"]|\.(write|append|unlink|remove|rename|copy|create|mkdir|rmdir|touch|chmod|chown|symlink|truncate|utimes)\w*\s*\(|os\.(remove|unlink|rename|replace|system|exec|spawn|popen)\w*\s*\(|subprocess|shutil\.(move|copy|copy2|copyfile|copytree|rmtree|chown|chgrp)|tempfile|ctypes|writeFile\w*\s*\(|appendFile\w*\s*\(|fs\.(rm|unlink|rename|copyFile|mkdir|rmdir|symlink|chown|chmod|truncate|utimes|watch|createWriteStream|appendFile|writeFile)\w*\s*\(|child_process|Bun\.(write|file)\s*\(|FileUtils\.(rm|mv|mkdir|touch|chown|chmod)|IO\.copy_stream|\brm\s+\S|\bunlink\s+\S|\bmv\s+\S|\btee\s|(?<=\s)>>?\s*[\w./~-]|\bchmod\s+\S|\bchown\s+\S/;
++
+ 			for (const write of resolvedWrites) {
+ 				if (write.resolvedPath === null) {
+ 					// A null resolved path has three distinct causes that must NOT be
+@@ -1945,6 +1958,15 @@
+ 							enforceWriteAuthorization(write.evalDirectory ?? shellDirectory, {
+ 								writeOperator: write.original.operator,
+ 							});
++							continue;
++						}
++						// LOCAL DEVIATION (salman-homebrew-tap, 2026-11-18): read-only
++						// inline-eval relaxation — see evalReadOnlyRelaxMarkers above.
++						if (
++							write.original.capability === true &&
++							/^(python\d?|node|deno|bun)\b/.test(detectionCommand.trim()) &&
++							!evalReadOnlyRelaxMarkers.test(detectionCommand)
++						) {
+ 							continue;
+ 						}
+ 						throw new ShellWriteBlockedError(
