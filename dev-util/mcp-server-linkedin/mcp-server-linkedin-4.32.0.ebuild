@@ -31,10 +31,9 @@ python_test() {
 	suffix="${suffix#mcp-}"
 	local norm_suffix="${suffix//-/_}"
 
+	# PN derivation yields mcp_server_linkedin/linkedin; real module is:
 	candidates=(
-		"${norm_pn}"
-		"mcp_server_${norm_suffix}"
-		"${norm_suffix}"
+		"linkedin_mcp_server"
 	)
 
 	for mod in "${candidates[@]}"; do
