@@ -43,36 +43,47 @@ Phase 1 is in progress. No task in Phase 0–3 removes either mask line.
 - [x] 0.4 Cap `PYTHON_COMPAT` at `python3_{12..14}` in `dev-python/mcp`, `dev-python/mcp-types` and
   `dev-python/fastmcp`.
 
-  **Verification:** `grep -H 'PYTHON_COMPAT=' dev-python/mcp/*.ebuild dev-python/mcp-types/*.ebuild
-  dev-python/fastmcp/*.ebuild` shows `python3_{12..14}` in every file. **Negative control:** any
-  `python3_15` in the output fails the task.
-
-  (DONE 2026-12-08, `3b83cb09` — **and re-opened**: `027d06a4` (`chore(cleanup): repair 132
-  ebuilds`) rewrote all 18 ebuilds in those directories back to `python3_{12..15}`. The same grep
-  today returns `python3_{12..15}` for every file. Phase 0's cap is **not** present at HEAD, which
-  is why task 1.1 exists and why D3 requires a guard rather than a comment.)
+  **SUPERSEDED 2026-12-09 — do not re-apply this cap.** `3b83cb09` applied it, and `027d06a4`
+  (`chore(cleanup): repair 132 ebuilds`) rewrote all 18 ebuilds in those directories back to
+  `python3_{12..15}`. The operator then retired the cap rather than defending it: `3aefa55f` makes
+  `python3_{12..15}` the canonical range, and AGENTS.md "Python ebuild conventions" records that
+  `ebuild-updater cleanup` files a narrow `PYTHON_COMPAT` as a `narrow-python-compat` defect and
+  rewrites it, so a cap buys churn rather than stability. There is no live verification for this
+  entry; the historical `grep -H 'PYTHON_COMPAT='` over the three directories now returns
+  `python3_{12..15}` for every file, which is the correct state.
 
 - [x] 0.5 Confirm `pkgcheck` is clean on the three directories.
 
   **Verification:** `pkgcheck scan dev-python/mcp dev-python/mcp-types dev-python/fastmcp` exits 0.
-  **Negative control:** an ebuild with a deliberately widened `PYTHON_COMPAT` or a missing
-  `RDEPEND` atom must make the same command exit non-zero.
+  **Negative control:** an ebuild with a missing `RDEPEND` atom must make the same command exit
+  non-zero. Widening `PYTHON_COMPAT` is not a negative control here: pkgcheck does not enforce the
+  range, and the range is canonical rather than capped (tasks 0.4 and 1.1, both superseded).
 
   (DONE 2026-12-08, `3b83cb09` — recorded as green in the Phase 0 commit. Re-run while preparing this
   change: `pkgcheck scan dev-python/mcp dev-python/mcp-types dev-python/fastmcp` exits 0, with
   warnings only (`BadDescription`, `RedundantVersion`, `VariableOrderWrong` on the fastmcp 4.x
-  ebuilds). Note that pkgcheck does not enforce the `PYTHON_COMPAT` cap, which is why task 1.1 needs
-  a purpose-built guard.)
+  ebuilds). Note that pkgcheck does not enforce `PYTHON_COMPAT` ranges at all, which is why task 1.1
+  proposed a purpose-built guard — a proposal the operator retired on 2026-12-09.)
 
 ## Phase 1 — The mesh port (IN PROGRESS)
 
-- [ ] 1.1 Restore the `python3_{12..14}` cap in `dev-python/mcp`, `dev-python/mcp-types` and
-  `dev-python/fastmcp`, and add a guard that fails when a bulk repair widens it again.
+- [x] 1.1 **SUPERSEDED 2026-12-09 — withdraw the `PYTHON_COMPAT` cap; there is nothing to restore
+  and no guard to write.** The task proposed restoring the cap in `dev-python/mcp`,
+  `dev-python/mcp-types` and `dev-python/fastmcp` and adding a test that fails when a bulk repair
+  widens it again.
 
-  **Verification:** the `PYTHON_COMPAT` grep from task 0.4 shows `python3_{12..14}` in all 18
-  ebuilds, and the guard test passes. **Negative control:** widen one ebuild to `python3_{12..15}`
-  and the guard must fail naming that file; restore it and the suite must return to green. Without
-  the negative control the guard is indistinguishable from a test that asserts nothing.
+  The cap was applied by `3b83cb09` and reverted across all 18 ebuilds by `027d06a4`
+  (`chore(cleanup): repair 132 ebuilds`), which is why a guard was proposed at all. The operator
+  then retired the constraint instead of defending it: `3aefa55f` makes `python3_{12..15}` the
+  canonical range, and AGENTS.md "Python ebuild conventions" records that `ebuild-updater cleanup`
+  files any ebuild whose `PYTHON_COMPAT` omits a supported target as a `narrow-python-compat` defect
+  and rewrites it to the full range — so a re-applied cap is reverted by design and a guard on it
+  would fail the next cleanup run.
+
+  The `PYTHON_COMPAT` clause is withdrawn: no ebuild in the three directories is to be capped, no
+  guard test is added, and no verification or negative control applies. The task is retained rather
+  than deleted so the `3b83cb09` → `027d06a4` regression is not rediscovered and the cap is not
+  re-proposed.
 
 - [ ] 1.2 Port `app-admin/mcp-mesh` to dual compatibility as one patch, `files/mcp-mesh-0.25.1-mcp2-compat.patch`,
   importing only APIs present in both `1.28.1` and `2.3.0`.
@@ -267,6 +278,26 @@ Phase 1 is in progress. No task in Phase 0–3 removes either mask line.
   before any other host is swapped. **Negative control:** if the mesh host is swapped last, the
   ordering decision in D7 has been ignored and the cutover has no early-warning surface.
 
+- [ ] 4.6 Prove the cutover on `dev-util/mcp-server-linkedin-4.32.0`, whose faithful declaration
+  cannot be satisfied while either mask line stands.
+
+  It declares upstream's range faithfully — `>=dev-python/mcp-2.3.0` with `<dev-python/mcp-2.4`,
+  and `>=dev-python/fastmcp-4.1.3` with `<dev-python/fastmcp-4.3` (the fastmcp floor is 4.1.3, not
+  upstream's `4.2.0`, because 4.1.3 is the newest fastmcp in the tree and was proven to import all
+  112 submodules and build the server) — and both atoms are blocked today by
+  `/etc/portage/package.mask:20` (`>=dev-python/mcp-2.0.0`) and `:22`
+  (`>=dev-python/fastmcp-4.0.0`). Each line independently blocks one of its two atoms, which makes
+  this the concrete acceptance case for the phase rather than an illustrative one.
+
+  **Verification:** after 4.1 and 4.2, `sudo -n emerge --pretend --autounmask-write=n
+  '=dev-util/mcp-server-linkedin-4.32.0'` resolves to `dev-python/mcp-2.3.x` and
+  `dev-python/fastmcp-4.1.3` with no `masked by: package.mask` line naming either atom, and the
+  installed console script runs: `LOG_LEVEL=INFO mcp-server-linkedin --help` exits 0. **Negative
+  control:** restore either mask line, repeat the identical `emerge --pretend`, and it must fail
+  naming that masked atom — `>=dev-python/mcp-2.3.0` for line 20, `>=dev-python/fastmcp-4.1.3` for
+  line 22. A `--pretend` that resolves with a mask line restored is not observing the mask, and the
+  check is then passing vacuously.
+
 ## Phase 5 — Settle
 
 - [ ] 5.1 Record the post-cutover state: which major each host runs, and which mask lines remain.
@@ -299,10 +330,11 @@ Phase 1 is in progress. No task in Phase 0–3 removes either mask line.
 
 - The survey's A/B/C/D split should become a checked-in artefact with its query, so the next change
   does not have to re-derive the denominator. Until then it stays [unverified] here.
-- The `PYTHON_COMPAT` cap regression (`3b83cb09` applied, `027d06a4` reverted) is the second
-  bulk-repair incident that silently relaxed a deliberate constraint. The guard in task 1.1 is the
-  overlay-level answer; whether the cleanup tool should refuse to touch `PYTHON_COMPAT` at all is a
-  question for that tool's owner.
+- The `PYTHON_COMPAT` episode (`3b83cb09` applied a cap, `027d06a4` reverted it) is the second
+  bulk-repair incident that silently relaxed a deliberate constraint. The cap was retired on
+  2026-12-09 (`3aefa55f`, canonical `python3_{12..15}`), so the guard proposed in task 1.1 is
+  withdrawn; whether the cleanup tool should touch `PYTHON_COMPAT` at all is a question for that
+  tool's owner, not for this change.
 - `dev-util/mcp-proxy-for-aws` 2.0.1 demonstrates that a bump can carry a stale dependency block
   forward. A bump-time check that compares the new tag's `pyproject.toml` against the ebuild's
   declaration is the general fix and is not implemented by this change.

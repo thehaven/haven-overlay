@@ -37,9 +37,10 @@ Four facts drive this design.
   without a second atom for the same upstream.
 - Every packaged 2.x ebuild declares what upstream actually declares, verified per version against
   that version's sdist.
-- `PYTHON_COMPAT` is capped at `python3_{12..14}` in `dev-python/mcp`, `dev-python/mcp-types` and
-  `dev-python/fastmcp` — restored where the bulk repair reverted it — and the cap is asserted so a
-  bulk repair cannot erase it silently.
+- `PYTHON_COMPAT` uses the canonical `python3_{12..15}` range in `dev-python/mcp`,
+  `dev-python/mcp-types` and `dev-python/fastmcp`. The `python3_{12..14}` cap applied by `3b83cb09`
+  was superseded by the operator on 2026-12-09 (`3aefa55f`), so this change restores neither the cap
+  nor a guard for it.
 - No packaged consumer is left importing `mcp.server.fastmcp` unguarded against a major that removed
   it; where a consumer cannot be ported, its ebuild declares the bound that keeps it on its major.
 - The mask is lifted only after the port and inventory gates, in an order that keeps every host on a
@@ -93,20 +94,25 @@ resolve is worse than a masked one: it looks checked, and it is the state the `m
 `dev-python/httpx2` needs no packaging work: it is `::gentoo`'s `dev-python/httpx2`, with 2.15.1,
 2.16.0 and 2.16.2 in tree.
 
-### D3 — `PYTHON_COMPAT` is capped at `python3_{12..14}` and the cap is asserted, not remembered
+### D3 — `PYTHON_COMPAT` stays canonical at `python3_{12..15}`; the `python3_{12..14}` cap is superseded
 
-The cap applies to `dev-python/mcp`, `dev-python/mcp-types` and `dev-python/fastmcp`. It was applied
-by `3b83cb09` and reverted across all 18 ebuilds in those directories by `027d06a4`, a mechanical
-"repair 132 ebuilds" sweep.
+The cap was applied to `dev-python/mcp`, `dev-python/mcp-types` and `dev-python/fastmcp` by
+`3b83cb09` and reverted across all 18 ebuilds in those directories by `027d06a4`, a mechanical
+"repair 132 ebuilds" sweep. It was then retired as policy on 2026-12-09: `3aefa55f` makes
+`python3_{12..15}` the canonical range, and AGENTS.md "Python ebuild conventions" records that
+`ebuild-updater cleanup` files any ebuild whose `PYTHON_COMPAT` omits a supported target as a
+`narrow-python-compat` defect and rewrites it to the full range.
 
-Re-applying it is the easy half. The design decision is that the constraint carries a test: a guard
-fails when any ebuild in those directories declares an implementation above `python3_14`, so the next
-bulk repair that widens it is caught by the suite rather than by a build failure on the frozen
-webhost tree. This is the same treatment the recorded PEP517 backend-drift incident argues for.
+The design decision is therefore *not* to re-apply the cap, and not to write a guard for it. A guard
+would defend a constraint the tree-wide tooling is designed to remove: every occurrence of it would
+be rewritten by the next cleanup pass, and the guard would then fail on the tool's own output.
 
-*Rejected:* a comment in each ebuild — comments are what the sweep overwrote. *Rejected:* relying on
-the webhost's frozen `/usr/portage` eclass to reject `python3_15` at build time. That rejection
-exists, but it happens at build time on one host, which is the latest possible detection point.
+*Rejected:* restoring the cap with a guard — `027d06a4` is the second bulk repair to relax a
+deliberate constraint, but the operator's answer is the canonical range, and a guard against the
+tool's policy is a test that cannot stay green. *Rejected:* capping defensively because the webhost's
+frozen `/usr/portage` was believed to reject `python3_15` — that workaround cannot hold while the
+cleanup pass rewrites it; if the webhost tree genuinely rejects the implementation, the fix belongs
+in that tree, not in a per-ebuild cap.
 
 ### D4 — Dual compatibility is proven on both majors before the mask is touched
 
@@ -209,7 +215,7 @@ the point of D4, and the reason the rollback does not need to sequence the mesh 
 | The long tail may contain abandoned upstreams that need permanent patches | An upper bound is the accepted outcome in that case (D6); a permanent patch is a decision for the owner, not a default. The 90 unbounded ebuild files are the priority list |
 | `app-admin/mcp-mesh` is the transport the operator's own agent tooling runs through, so the cutover needs a maintenance window or a staged interpreter | D7 makes that an explicit operator decision; the port is proven on 1.28.1 before 2.3.0 is installed on any host |
 | The mask currently also strands packages whose upstream already requires mcp 2 (`hermes`, `serena-agent`, `mcp-server-linkedin`, `litellm-admin-mcp`) | Each is named with its verified declaration in the proposal; lifting the mask is what unblocks them, so the risk is a cost of delay rather than of the cutover |
-| A bulk repair (`027d06a4`) already reverted the `PYTHON_COMPAT` cap once | D3 adds a guard, so the constraint fails the suite rather than the build |
+| A bulk repair (`027d06a4`) already reverted a deliberate `PYTHON_COMPAT` cap once | The cap is superseded rather than defended (D3): `python3_{12..15}` is canonical per `3aefa55f`, so there is no cap to regress and no guard to maintain |
 | `mcp-proxy-for-aws` 2.0.1 declares `fastmcp>=3.2,<3.5` while upstream declares `fastmcp>=4.0.3,<5` | The unfaithful declaration is recorded and corrected as part of Phase 2; it is also the worked example of why D2 exists. Its upstream range cannot resolve until the fastmcp mask line lifts |
 | The mask itself is host state that this repository does not own | D9 records the exact file and line numbers; the change states them so the rollback is executable without rediscovery |
 | A consumer that silently imports `mcp.server.fastmcp` inside a function fails at runtime, not at install | The smoke set (D8) starts every server rather than only importing it, and `scripts/verify-mcp.sh` is the recorded harness |
@@ -222,13 +228,13 @@ the point of D4, and the reason the rollback does not need to sequence the mesh 
 `~dev-python/mcp-types-2.x` and `>=dev-python/httpx2` and drop `httpx`, `httpx-sse` and
 `pydantic-settings`; `dev-python/fastmcp` 4.x mirrors `fastmcp-slim[client,server]`; a generator bug
 that wrote the package's own version into the `cyclopts`/`platformdirs` floors is corrected;
-`PYTHON_COMPAT` capped at `python3_{12..14}` in `dev-python/mcp`, `dev-python/mcp-types` and
-`dev-python/fastmcp`. The cap did not survive `027d06a4` and is a Phase 1 task again.
+`PYTHON_COMPAT` was capped at `python3_{12..14}` in `dev-python/mcp`, `dev-python/mcp-types` and
+`dev-python/fastmcp`; the cap did not survive `027d06a4` and was superseded by the canonical
+`python3_{12..15}` range on 2026-12-09 (`3aefa55f`), so it is not a Phase 1 task.
 
 **Phase 1 — The mesh port (IN PROGRESS).** Port `app-admin/mcp-mesh` with one dual-compatible patch,
-prove construction on `mcp 1.28.1` and on `mcp 2.3.0`, package it as a revision (in progress as
-`mcp-mesh-0.25.1-r2` with `files/mcp-mesh-0.25.1-mcp2-compat.patch`), then restore the
-`PYTHON_COMPAT` cap with its guard.
+prove construction on `mcp 1.28.1` and on `mcp 2.3.0`, then package it as a revision (in progress as
+`mcp-mesh-0.25.1-r2` with `files/mcp-mesh-0.25.1-mcp2-compat.patch`).
 
 **Phase 2 — Inventory and declarations.** Classify the 179 consumer files against the stated
 denominator; record compensations and abandoned upstreams; give every package that needs to stay on

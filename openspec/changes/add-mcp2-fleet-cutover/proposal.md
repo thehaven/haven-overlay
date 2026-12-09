@@ -47,15 +47,19 @@
    block copied forward from 1.7.0 by the bump. A mask that hides a wrong declaration is not a
    control; it is a delay.
 
-7. **Phase 0's own fix has already been reverted by a bulk repair.** Commit `3b83cb09`
-   (`dev-python/mcp, dev-python/fastmcp: fix mcp-2 stack dependencies`, 2026-12-08 21:04:25 +0000)
-   capped `PYTHON_COMPAT` at `python3_{12..14}` in `dev-python/mcp`, `dev-python/mcp-types` and
-   `dev-python/fastmcp`. Commit `027d06a4` (`chore(cleanup): repair 132 ebuilds (2 reasons)`) then
-   rewrote all 18 ebuilds in those three directories back to `python3_{12..15}`. A mechanical repair
-   silently reversed a deliberate constraint across three directories, which is the same class of
-   unguarded load-bearing declarative state as the recorded PEP517 backend-drift and
-   `acct_user_add_deps` incidents. The cutover cannot assume a constraint survives unless something
-   asserts it.
+7. **Phase 0's own `PYTHON_COMPAT` cap was reverted by a bulk repair, and the operator has since
+   retired it.** Commit `3b83cb09` (`dev-python/mcp, dev-python/fastmcp: fix mcp-2 stack
+   dependencies`, 2026-12-08 21:04:25 +0000) capped `PYTHON_COMPAT` at `python3_{12..14}` in
+   `dev-python/mcp`, `dev-python/mcp-types` and `dev-python/fastmcp`. Commit `027d06a4`
+   (`chore(cleanup): repair 132 ebuilds (2 reasons)`) then rewrote all 18 ebuilds in those three
+   directories back to `python3_{12..15}`. **SUPERSEDED 2026-12-09:** `3aefa55f` makes
+   `python3_{12..15}` the canonical range, and AGENTS.md "Python ebuild conventions" records that
+   `ebuild-updater cleanup` files a narrow `PYTHON_COMPAT` as a `narrow-python-compat` defect and
+   rewrites it to the full range, so a cap cannot hold and defending one buys churn. The regression
+   is still evidence — a mechanical repair silently reversed a deliberate constraint across three
+   directories, the same class of unguarded declarative state as the recorded PEP517 backend-drift
+   and `acct_user_add_deps` incidents — but the overlay's answer is the canonical range, not a
+   restored cap.
 
 8. **`app-admin/mcp-mesh` is the transport the operator's own agent tooling runs through.**
    `app-admin/mcp-mesh-0.25.1` imports `mcp.server.fastmcp` at `src/mcp_mesh/mcp_frontend.py:34` and
@@ -72,10 +76,10 @@
   package's own version into the `cyclopts` and `platformdirs` floors. That work stands; this change
   records it and stops treating it as complete.
 
-- **Restore the `PYTHON_COMPAT` cap, and make it survive bulk repair.** Re-apply
-  `python3_{12..14}` to `dev-python/mcp`, `dev-python/mcp-types` and `dev-python/fastmcp`, and add
-  a guard that fails when a bulk repair widens it again, so the constraint is asserted rather than
-  remembered.
+- **Record `PYTHON_COMPAT` as settled, not as a cap to restore.** `python3_{12..15}` is the
+  canonical range in this overlay (`3aefa55f`; AGENTS.md "Python ebuild conventions"), so this
+  change re-applies no cap and adds no guard for one. Task 1.1, which proposed both, is recorded as
+  superseded rather than deleted.
 
 - **Resolve the three unfaithful 2.x ebuilds.** `mcp-2.0.0`, `2.1.0` and `2.1.1` are either bumped
   to a version whose `mcp-types` the overlay actually packages (`2.2.0` and `2.3.0` are the only
@@ -117,12 +121,12 @@
 
 - `mcp2-fleet-cutover`: How the overlay moves the fleet from mcp 1.x to mcp 2.x — the two majors are
   treated as mutually exclusive and never declared co-installable; every packaged 2.x ebuild declares
-  its upstream dependency set faithfully; `PYTHON_COMPAT` is capped at `python3_{12..14}` in the
-  three directories and guarded against bulk repair; `app-admin/mcp-mesh` carries one patch that is
-  proven on both 1.28.1 and 2.3.0 before either mask line is touched; no packaged consumer is left
-  with an unguarded `mcp.server.fastmcp` import against a major that removed it; the host mask is
-  lifted only after the port and inventory gates; the smoke set (doctor, verify script, every server
-  starts) is the acceptance surface; and rollback is re-masking both lines and rebuilding.
+  its upstream dependency set faithfully; `PYTHON_COMPAT` uses the canonical `python3_{12..15}` range
+  with no per-ebuild cap; `app-admin/mcp-mesh` carries one patch that is proven on both `1.28.1` and
+  `2.3.0` before either mask line is touched; no packaged consumer is left with an unguarded
+  `mcp.server.fastmcp` import against a major that removed it; the host mask is lifted only after
+  the port and inventory gates; the smoke set (doctor, verify script, every server starts) is the
+  acceptance surface; and rollback is re-masking both lines and rebuilding.
 
 ### Modified Capabilities
 
@@ -130,8 +134,8 @@ None. The overlay's only existing capability is `bun-slotting`, which is unrelat
 
 ## Impact
 
-- **Modified atoms** — `dev-python/mcp` (2.0.0/2.1.0/2.1.1 resolved and `PYTHON_COMPAT` restored),
-  `dev-python/mcp-types` and `dev-python/fastmcp` (`PYTHON_COMPAT` restored), and
+- **Modified atoms** — `dev-python/mcp` (2.0.0/2.1.0/2.1.1 resolved), `dev-python/mcp-types` and
+  `dev-python/fastmcp` (no `PYTHON_COMPAT` change: `python3_{12..15}` is already canonical), and
   `app-admin/mcp-mesh` (a revision carrying the dual-compat patch, with its `<dev-python/mcp-2`
   bound deliberately retained until the mask lifts — the patched revision serves a fleet that is
   still on 1.x, so the bound is what keeps it installable there).
@@ -183,8 +187,11 @@ and no decision in this change depends on it. Only individually verified members
 - `dev-python/serena-agent` 2.1.0 — upstream declares `mcp==2.2.0`; the ebuild declares the bare
   atom; and its `PATCHES` names a file that does not exist, so it fails in `src_prepare` today.
 - `dev-util/mcp-server-linkedin` 4.32.0 — upstream requires `fastmcp>=4.2.0,<4.3.0` and
-  `mcp>=2.3.0,<2.4.0`; the ebuild declares only `>=dev-python/fastmcp-3.0.0`, and the overlay tops
-  out at `fastmcp-4.1.3`, so no faithful declaration is satisfiable yet.
+  `mcp>=2.3.0,<2.4.0`; the ebuild declares `>=dev-python/fastmcp-4.1.3` with
+  `<dev-python/fastmcp-4.3` (4.1.3 is the newest fastmcp in the tree, proven to import and build the
+  server) and `>=dev-python/mcp-2.3.0` with `<dev-python/mcp-2.4`. Both atoms are masked by
+  `/etc/portage/package.mask:20` and `:22` today, so 4.32.0 is the package the cutover must prove
+  installable (task 4.6).
 - `dev-util/litellm-admin-mcp` 0.1.0 — `>=dev-python/mcp-2.2.0 <dev-python/mcp-2.3`;
   unsatisfiable for as long as the mask holds, satisfiable the moment it lifts.
 - `dev-util/mcp-proxy-for-aws` — tree carries 1.7.0, 1.8.0, 2.0.0 and 2.0.1; upstream 2.0.0 and

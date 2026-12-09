@@ -4,12 +4,12 @@
 
 Defines how the haven-overlay moves the fleet from mcp 1.x to mcp 2.x: the two majors are treated as
 mutually exclusive and never declared co-installable; every packaged 2.x ebuild declares its upstream
-dependency set faithfully; `PYTHON_COMPAT` is capped at `python3_{12..14}` in `dev-python/mcp`,
-`dev-python/mcp-types` and `dev-python/fastmcp` and the cap is guarded; `app-admin/mcp-mesh` carries
-one patch proven on both `1.28.1` and `2.3.0` before either host mask line is touched; no packaged
-consumer is left with an unguarded `mcp.server.fastmcp` import against a major that removed it; the
-mask is lifted only after the port, inventory and smoke-set gates; and rollback is re-masking both
-lines and rebuilding.
+dependency set faithfully; `PYTHON_COMPAT` uses the canonical `python3_{12..15}` range in
+`dev-python/mcp`, `dev-python/mcp-types` and `dev-python/fastmcp` with no per-ebuild cap;
+`app-admin/mcp-mesh` carries one patch proven on both `1.28.1` and `2.3.0` before either host mask
+line is touched; no packaged consumer is left with an unguarded `mcp.server.fastmcp` import against
+a major that removed it; the mask is lifted only after the port, inventory and smoke-set gates; and
+rollback is re-masking both lines and rebuilding.
 
 ## ADDED Requirements
 
@@ -63,29 +63,32 @@ Every packaged `dev-python/mcp` 2.x ebuild SHALL declare the dependency set of i
 - **THEN** the removal is supported by a source search over that sdist — the 2.x trees contain zero
   references to `pydantic-settings` — not by the major version alone
 
-### Requirement: PYTHON_COMPAT is capped at python3_{12..14} and guarded
+### Requirement: PYTHON_COMPAT uses the canonical python3_{12..15} range
 
-The ebuilds of `dev-python/mcp`, `dev-python/mcp-types` and `dev-python/fastmcp` SHALL cap
-`PYTHON_COMPAT` at `python3_{12..14}`, and a test SHALL fail when any declares a wider set, so a
-mechanical repair cannot revert it.
+The ebuilds of `dev-python/mcp`, `dev-python/mcp-types` and `dev-python/fastmcp` SHALL declare the
+canonical `python3_{12..15}` range. The `python3_{12..14}` cap SHALL NOT be re-applied: it is
+superseded (`3aefa55f`).
 
-- **Expected:** all 18 ebuilds declare `python3_{12..14}`; a guard names any offender.
+- **Expected:** all 18 ebuilds declare `python3_{12..15}`; no cap and no guard exists.
 - **Verification:** `grep -H 'PYTHON_COMPAT='` over the three directories.
-- **Rollback:** revert cap and guard together; a cap alone already regressed once.
+- **Rollback:** not applicable — it records the canonical declaration, changing nothing.
 
-#### Scenario: A bulk repair rewrites the cap
-- **WHEN** a tool rewrites `PYTHON_COMPAT` across the tree, as `027d06a4` did to the cap applied by
-  `3b83cb09`
-- **THEN** the guard fails the suite and names the file, rather than the regression reaching a build
-
-#### Scenario: The frozen webhost tree rejects the implementation
-- **WHEN** an ebuild declares `python3_15`
-- **THEN** the local eclass rejects it at build time, and the guard has already rejected it before the
-  build — the guard is the earlier and cheaper of the two detections
+#### Scenario: A narrower range is proposed
+- **WHEN** a change proposes capping `PYTHON_COMPAT` at `python3_{12..14}` in any of the three
+  directories
+- **THEN** the proposal is rejected as superseded: `ebuild-updater cleanup` files a narrow
+  `PYTHON_COMPAT` as a `narrow-python-compat` defect and rewrites it to the full range, so the cap
+  cannot hold and is not recorded as policy in AGENTS.md
 
 #### Scenario: A new version is added to one of the three directories
-- **WHEN** a bump adds an ebuild with a wider `PYTHON_COMPAT`
-- **THEN** the guard fails, because it scans the directory rather than a recorded file list
+- **WHEN** a bump adds an ebuild to `dev-python/mcp`, `dev-python/mcp-types` or `dev-python/fastmcp`
+- **THEN** it declares `python3_{12..15}`, because the canonical range is the overlay rule and a
+  narrow declaration is the `narrow-python-compat` defect the cleanup pass repairs
+
+#### Scenario: The webhost tree rejects an implementation
+- **WHEN** the webhost's frozen `/usr/portage` eclass rejects `python3_15`
+- **THEN** the fix is in that tree, not a per-ebuild cap — the cleanup pass reverts per-ebuild caps,
+  so one cannot hold
 
 ### Requirement: Dual compatibility is proven on both majors before the mask lifts
 
