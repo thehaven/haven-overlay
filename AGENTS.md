@@ -159,12 +159,32 @@ packagings converge:
 ## Python ebuild conventions
 
 The `gentoo-ebuild` skill is authoritative on `PYTHON_COMPAT`. The
-overlay-specific constraint worth carrying forward: cap at
-`python3_{12..14}`. Adding `python3_15` is rejected by the frozen
-`/usr/portage/eclass/python-utils-r1.eclass` on the webhost with
-"Invalid implementation in PYTHON_COMPAT: python3_15", regardless of
-the build host's actual Python versions. Check the eclass's
-`_python_set_impls` if in doubt.
+overlay-specific rule: `python3_{12..15}` is canonical here. The range comes
+from `_PYTHON_ALL_IMPLS` in `/usr/portage/eclass/python-utils-r1.eclass`,
+which on this host reads `pypy3_12 python3_{12..13} python3_{14..15}{t,}` —
+the plain `python3_*` entries of that array are the targets an ebuild may
+declare, so pypy and the `t` free-threaded variants stay out of the range.
+The tree already agrees: 1,777 ebuilds declare `python3_{12..15}` against 85
+still capped.
+
+Narrow ranges are not a supported variant. `ebuild-updater cleanup` parses
+that same `_PYTHON_ALL_IMPLS` array and files any ebuild whose
+`PYTHON_COMPAT` omits a supported target as a `narrow-python-compat` defect,
+then rewrites it to the full range — so authoring a cap buys churn, not
+stability. Commit `027d06a4` ("chore(cleanup): repair 132 ebuilds (2
+reasons)") rewrote 20 ebuilds that way, and the `book-doctor` cap added in
+`9052dec7` was reverted by `a8a66037`, then bumped normally in `4b906cde`.
+
+The former webhost cap is retired. This section used to instruct authors to
+cap `PYTHON_COMPAT` at `python3_14`, dropping `python3_15`, because the
+frozen webhost eclass rejected `python3_15` with "Invalid implementation in
+PYTHON_COMPAT: python3_15". Because the cleanup pass reverts per-ebuild caps,
+that workaround cannot hold; the operator accepted `python3_{12..15}` as
+canonical rather than changing `ebuild-updater`. If the webhost tree
+genuinely rejects `python3_15`, fix it in the webhost's portage tree (sync or
+replace `python-utils-r1.eclass`), never with a per-ebuild cap. Check
+`_PYTHON_ALL_IMPLS`, and `_python_set_impls` if you want the validator, when
+in doubt.
 
 ## Verified gotchas (overlay-specific)
 
@@ -475,9 +495,9 @@ pytest /var/db/repos/haven-overlay/scripts/tests/
 ## Known blockers
 
 - **Webhost portage tree freeze.** `/usr/portage` on the webhost is not
-  being rsync'd; `emerge --sync` does not update it. Defensive edits
-  (capping `PYTHON_COMPAT`, etc.) are required for any ebuild that
-  targets both dev and webhost.
+  being rsync'd; `emerge --sync` does not update it. Defensive per-ebuild
+  edits (such as capping `PYTHON_COMPAT`) are not the remedy — the cleanup
+  pass reverts them; see "Python ebuild conventions" above.
 - **Harbor** ([`app-admin/harbor`](app-admin/harbor/)). Swagger code generation is upstream
   container-only; cannot be packaged from source.
 
