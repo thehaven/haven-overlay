@@ -30,12 +30,22 @@ RESTRICT="network-sandbox test strip"
 # (dev-util/rust-analyzer); dev-util/rust-analyzer-bin installs the same
 # /usr/bin/rust-analyzer and collides with it. Portage does not accept
 # comments inside a dependency string, so this note lives outside RDEPEND.
+
+# Known, accepted NonsolvableDeps (not a release gate for this package):
+# - dev-lang/deno-bin is a prebuilt binary, KEYWORDS="-* amd64 arm64", and
+#   is masked in profiles/features/musl/package.mask; no musl build exists,
+#   so USE=deno cannot resolve on amd64 or arm64 musl.
+# - net-libs/nodejs has no x32 keyword and is masked on amd64/x32, so
+#   USE=nodejs (default-on) cannot resolve there.
+# Both are outside this overlay's control. dev-lang/gleam is amd64-only
+# upstream: KEYWORDS="amd64", and "~amd64" on the newest version. Hence
+# the amd64? gate below.
 RDEPEND="
 	dev-vcs/git
 	clang?     ( llvm-core/clang )
 	deno?      ( dev-lang/deno-bin )
 	elixir?    ( dev-lang/elixir )
-	gleam?     ( dev-lang/gleam )
+	gleam?     ( amd64? ( dev-lang/gleam ) )
 	go?        ( dev-lang/go dev-go/gopls )
 	nodejs?    ( net-libs/nodejs )
 	ruff?      ( dev-util/ruff )
