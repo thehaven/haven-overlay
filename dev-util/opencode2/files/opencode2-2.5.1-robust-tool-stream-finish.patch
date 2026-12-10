@@ -1,0 +1,41 @@
+--- a/packages/ai/src/protocols/openai-chat.ts
++++ b/packages/ai/src/protocols/openai-chat.ts
+@@ -1216,12 +1216,32 @@
+     }
+ 
+     const incompleteTools = finish?.reason === "content-filter" || finish?.reason === "length"
+-    if (finish !== undefined && !incompleteTools && state.finish === undefined && Object.keys(pendingTools).length)
+-      return yield* ProviderShared.eventError(
+-        ADAPTER,
+-        "OpenAI Chat tool call delta is missing id or name",
+-        ProviderShared.encodeJson(event),
+-      )
++    if (finish !== undefined && !incompleteTools && state.finish === undefined && Object.keys(pendingTools).length) {
++      for (const [key, pending] of Object.entries(pendingTools)) {
++        const index = Number(key)
++        if (pending?.name) {
++          const id = pending.id || `call_${index}_${Math.random().toString(36).slice(2, 10)}`
++          const result = ToolStream.appendOrStart(
++            ADAPTER,
++            tools,
++            index,
++            {
++              id,
++              name: pending.name,
++              text: pending.input,
++              native: pending.extraContent && { [state.metadataKey]: { extraContent: pending.extraContent } },
++            },
++            "OpenAI Chat tool call delta is missing id or name",
++          )
++          if (!ToolStream.isError(result)) {
++            tools = result.tools
++            if (result.events.length) lifecycle = Lifecycle.start(lifecycle)
++            events.push(...result.events)
++          }
++        }
++      }
++      pendingTools = {}
++    }
+ 
+     // Filtering or truncation terminates the response without confirming pending tool calls.
+     const finished =

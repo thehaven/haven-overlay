@@ -53,8 +53,8 @@ QA_PREBUILT="usr/bin/opencode2"
 
 PATCHES=(
 	"${FILESDIR}/${PN}-system-node-modules-source.patch"
-	"${FILESDIR}/${PN}-robust-tool-stream-finish.patch"
-	"${FILESDIR}/${PN}-client-timeouts-and-location-retry.patch"
+	"${FILESDIR}/${PN}-${PV}-robust-tool-stream-finish.patch"
+	"${FILESDIR}/${PN}-${PV}-client-timeouts-and-location-retry.patch"
 )
 
 src_compile() {
