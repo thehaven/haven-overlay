@@ -52,9 +52,22 @@ src_prepare() {
 	# use system node
 	rm ./lib/node || die "Failed to remove bundled nodejs"
 
-	# remove bundled ripgrep binary
-	rm ./"${VSCODE_MODULES}"/@vscode/ripgrep/bin/rg \
-		|| die "Failed to remove bundled ripgrep"
+	# remove bundled ripgrep binary. upstream moved it from
+	# @vscode/ripgrep/bin/rg to @vscode/ripgrep-universal/bin/<os>-<arch>/rg
+	# (see that package's lib/index.js binPathFor), so accept either layout
+	# and die loudly if upstream moves it again.
+	local rg_rel rg_removed=0
+	for rg_rel in \
+		"${VSCODE_MODULES}/@vscode/ripgrep/bin/rg" \
+		"${VSCODE_MODULES}"/@vscode/ripgrep-universal/bin/*/rg
+	do
+		if [[ -e ./"${rg_rel}" ]]; then
+			rm ./"${rg_rel}" || die "Failed to remove bundled ripgrep at ${rg_rel}"
+			rg_removed=1
+		fi
+	done
+	[[ ${rg_removed} == 1 ]] || die \
+		"No bundled ripgrep at any known layout - upstream drifted again (expected @vscode/ripgrep/bin/rg or @vscode/ripgrep-universal/bin/<os>-<arch>/rg)"
 
 	# Only required at build time
 	find "${S}" -type l -name python3 -delete || die
@@ -85,8 +98,16 @@ src_install() {
 	dosym -r "/opt/${PN}/bin/${MY_PN}" "/opt/${PN}/bin/${PN}"
 	dosym -r "/opt/${PN}/bin/${PN}" "/usr/bin/${PN}"
 
-	dosym -r "/usr/bin/rg" \
-		"/opt/${PN}/${VSCODE_MODULES}/@vscode/ripgrep/bin/rg"
+	# symlink system ripgrep over whichever bundled layout upstream ships
+	local rg_dir
+	for rg_dir in \
+		"${VSCODE_MODULES}/@vscode/ripgrep/bin" \
+		"${VSCODE_MODULES}"/@vscode/ripgrep-universal/bin/*
+	do
+		if [[ -d ${ED}/opt/${PN}/${rg_dir} ]]; then
+			dosym -r "/usr/bin/rg" "/opt/${PN}/${rg_dir}/rg"
+		fi
+	done
 
 	systemd_douserunit "${FILESDIR}/${PN}.service"
 	newinitd "${FILESDIR}/${PN}.rc" "${PN}"
