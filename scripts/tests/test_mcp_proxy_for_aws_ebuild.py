@@ -13,12 +13,11 @@ by a broken client at runtime:
   * python_test() asserts the console-script TARGET, not the distribution name.
 """
 
-import json
 import re
 from pathlib import Path
-from urllib.request import urlopen
 
 import pytest
+from upstream_probe import pypi_release_or_skip
 
 OVERLAY_ROOT = Path(__file__).resolve().parent.parent.parent
 EBUILD_DIR = OVERLAY_ROOT / "dev-util" / "mcp-proxy-for-aws"
@@ -33,15 +32,6 @@ def _ebuild_ids() -> list[str]:
     return [p.name for p in EBUILDS]
 
 
-def _pypi_info(package: str, version: str) -> dict | None:
-    try:
-        url = f"https://pypi.org/pypi/{package}/{version}/json"
-        with urlopen(url, timeout=15) as resp:
-            return json.loads(resp.read())
-    except Exception:
-        return None
-
-
 def _parse_ebuild(path: Path) -> dict:
     text = path.read_text()
     result = {"text": text}
@@ -51,7 +41,7 @@ def _parse_ebuild(path: Path) -> dict:
     m = re.search(r'PYPI_PN="([^"]+)"', text)
     if m:
         result["PYPI_PN"] = m.group(1)
-    m = re.search(r'DISTUTILS_USE_PEP517=(\S+)', text)
+    m = re.search(r"DISTUTILS_USE_PEP517=(\S+)", text)
     if m:
         result["PEP517"] = m.group(1)
     m = re.search(r"PYTHON_COMPAT=\(\s*(.+?)\s*\)", text)
@@ -79,10 +69,9 @@ def test_version_exists_on_pypi(ebuild_path: Path) -> None:
     parsed = _parse_ebuild(ebuild_path)
     pv = parsed.get("PV")
     assert pv, f"Could not parse PV from {ebuild_path.name}"
-    info = _pypi_info(parsed["PYPI_PN"], pv)
+    info = pypi_release_or_skip(parsed["PYPI_PN"], pv)
     assert info is not None, (
-        f"{parsed['PYPI_PN']}=={pv} not found on PyPI "
-        f"(may be yanked or never existed)"
+        f"{parsed['PYPI_PN']}=={pv} not found on PyPI (may be yanked or never existed)"
     )
 
 
@@ -90,7 +79,8 @@ def test_version_exists_on_pypi(ebuild_path: Path) -> None:
 def test_python_compat_is_inside_upstream_requires_python(ebuild_path: Path) -> None:
     parsed = _parse_ebuild(ebuild_path)
     pv = parsed.get("PV")
-    info = _pypi_info(parsed["PYPI_PN"], pv)
+    assert pv, f"Could not parse PV from {ebuild_path.name}"
+    info = pypi_release_or_skip(parsed["PYPI_PN"], pv)
     assert info is not None, "prerequisite: version on PyPI"
     requires_python = info.get("info", {}).get("requires_python") or ""
     if not requires_python:

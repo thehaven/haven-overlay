@@ -1,13 +1,16 @@
 """
 Tests for gepa ebuild quality — validates ebuild metadata against PyPI.
+
+The PyPI lookups go through :mod:`upstream_probe`, so a package that is
+genuinely absent from PyPI still fails while an unreachable PyPI skips with the
+transport failure named. Set ``HAVEN_OVERLAY_NET_STRICT=1`` to fail instead.
 """
 
-import json
 import re
 from pathlib import Path
-from urllib.request import urlopen
 
 import pytest
+from upstream_probe import pypi_release_or_skip
 
 OVERLAY_ROOT = Path(__file__).resolve().parent.parent.parent
 GEPA_EBUILDS = sorted((OVERLAY_ROOT / "dev-python" / "gepa").glob("gepa-*.ebuild"))
@@ -47,15 +50,6 @@ def _parse_ebuild(ebuild_path: Path) -> dict:
     return result
 
 
-def _pypi_info(package: str, version: str) -> dict | None:
-    try:
-        url = f"https://pypi.org/pypi/{package}/{version}/json"
-        with urlopen(url, timeout=15) as resp:
-            return json.loads(resp.read())
-    except Exception:
-        return None
-
-
 def _parse_requires_python(spec: str) -> tuple:
     min_vt = None
     max_vt = None
@@ -88,7 +82,7 @@ def test_gepa_version_exists_on_pypi(ebuild_path: Path) -> None:
     parsed = _parse_ebuild(ebuild_path)
     pv = parsed.get("PV")
     assert pv, f"Could not parse PV from {ebuild_path.name}"
-    info = _pypi_info("gepa", pv)
+    info = pypi_release_or_skip("gepa", pv)
     assert info is not None, (
         f"gepa=={pv} not found on PyPI (may be yanked or never existed)"
     )
@@ -101,7 +95,7 @@ def test_gepa_python_compat_matches_pypi(ebuild_path: Path) -> None:
     compat = parsed.get("PYTHON_COMPAT", [])
     assert pv, f"Could not parse PV from {ebuild_path.name}"
     assert compat, f"No PYTHON_COMPAT found in {ebuild_path.name}"
-    info = _pypi_info("gepa", pv)
+    info = pypi_release_or_skip("gepa", pv)
     assert info is not None, f"gepa=={pv} not on PyPI (prerequisite)"
     requires_python = info.get("info", {}).get("requires_python") or ""
     if not requires_python:
@@ -125,7 +119,7 @@ def test_gepa_use_flags_map_to_upstream_extras(ebuild_path: Path) -> None:
     parsed = _parse_ebuild(ebuild_path)
     pv = parsed.get("PV")
     assert pv, f"Could not parse PV from {ebuild_path.name}"
-    info = _pypi_info("gepa", pv)
+    info = pypi_release_or_skip("gepa", pv)
     assert info is not None, f"gepa=={pv} not on PyPI (prerequisite)"
     available_extras = set(info.get("info", {}).get("provides_extra", []))
     for flag in parsed.get("IUSE", []):
