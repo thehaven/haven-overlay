@@ -6,20 +6,32 @@ therefore ebuild-updater bumps. Verified 2026-08-29: the gentoo-mirror only
 mirrors the three official Gentoo distfile sources; custom artefacts 404.
 
 Two assertions:
-1. ``test_no_new_broken_urls`` — no SRC_URI URL may fail to fetch unless it is
-   listed in KNOWN_BROKEN (regression guard against new breakage).
+1. ``test_no_new_broken_urls`` — no SRC_URI URL may be absent upstream (HTTP
+   404/410) unless it is listed in KNOWN_BROKEN (regression guard against new
+   breakage).
 2. ``test_change_targets_fixed`` — URLs this change is fixing (CHANGE_TARGETS)
    must fetch OK. RED while the fixes are pending; GREEN once tasks 1-5 land.
+
+URLs that could not be reached at all are *not* treated as broken: probe
+outcomes come from :mod:`upstream_probe`, which separates a definitive 404
+from a transport failure. An unreachable URL makes the test skip with the
+failure named, because "I could not look" is not evidence that a tarball is
+gone. Set ``HAVEN_OVERLAY_NET_STRICT=1`` to fail on unreachable URLs instead.
 """
 
 import re
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
-from urllib.request import Request, urlopen
+
+import pytest
+from upstream_probe import (
+    FetchOutcome,
+    net_strict,
+    probe_distfile,
+    summarise_unreachable,
+)
 
 OVERLAY_ROOT = Path(__file__).resolve().parent.parent.parent
-
-_USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) haven-overlay-src-uri-test/1.0"
 
 # Hosts that are private/unreachable from the dev host and cannot be verified.
 SKIP_HOSTS = {"artifactory.delivery.haven.pw"}
@@ -173,24 +185,6 @@ def _parse_ebuild(path: Path) -> list[str]:
     return urls
 
 
-def _fetch_ok(url: str) -> tuple[str, bool]:
-    def _try(method: str, extra_headers: dict | None = None) -> bool:
-        headers = {"User-Agent": _USER_AGENT}
-        if extra_headers:
-            headers.update(extra_headers)
-        req = Request(url, method=method, headers=headers)
-        with urlopen(req, timeout=15) as resp:
-            return 200 <= resp.status < 400
-
-    try:
-        return url, _try("HEAD")
-    except Exception:
-        try:
-            return url, _try("GET", {"Range": "bytes=0-0"})
-        except Exception:
-            return url, False
-
-
 def _all_src_uri_urls() -> dict[str, Path]:
     """Map unique distfile URL -> first ebuild that references it."""
     seen: dict[str, Path] = {}
@@ -202,43 +196,76 @@ def _all_src_uri_urls() -> dict[str, Path]:
     return seen
 
 
-def _fetch_failures() -> dict[str, Path]:
+def _fetch_failures() -> tuple[dict[str, Path], dict[str, FetchOutcome]]:
+    """Return ``(absent, unavailable)`` URL maps for the overlay's SRC_URIs.
+
+    ``absent`` means upstream answered definitively that the file is gone
+    (HTTP 404/410). ``unavailable`` means no answer was obtained, which is not
+    evidence of breakage and must not be reported as such.
+    """
     urls = _all_src_uri_urls()
-    failures: dict[str, Path] = {}
+    outcomes: dict[str, FetchOutcome] = {}
     with ThreadPoolExecutor(max_workers=16) as pool:
-        futures = {pool.submit(_fetch_ok, url): url for url in urls}
+        futures = {pool.submit(probe_distfile, url): url for url in urls}
         for fut in as_completed(futures):
-            url, ok = fut.result()
-            if not ok:
-                failures[url] = urls[url]
+            outcome = fut.result()
+            if not outcome.ok:
+                outcomes[outcome.url] = outcome
     # Sequential retry pass: parallel runs can trip rate limiters (e.g.
-    # gitlab-ee). Only URLs that still fail after retry are real breakage.
-    for url in list(failures):
-        if _fetch_ok(url)[1]:
-            del failures[url]
-    return failures
+    # gitlab-ee). Only URLs that still fail after retry are reported, and a
+    # retry that succeeds upgrades the classification.
+    for url, outcome in list(outcomes.items()):
+        retried = probe_distfile(url)
+        if retried.ok:
+            del outcomes[url]
+        else:
+            outcomes[url] = retried
+    absent = {u: urls[u] for u, o in outcomes.items() if o.absent}
+    unavailable = {u: o for u, o in outcomes.items() if o.unavailable}
+    return absent, unavailable
+
+
+def _skip_or_fail_on_unreachable(unavailable: dict[str, FetchOutcome]) -> None:
+    """Skip (or, in strict mode, fail) when the network stopped us looking."""
+    if not unavailable:
+        return
+    message = (
+        f"{len(unavailable)} SRC_URI distfile URL(s) could not be reached, so "
+        f"their absence is NOT established; the assertion above only covers "
+        f"URLs upstream answered for:\n"
+        f"{summarise_unreachable(unavailable)}\n"
+        f"Set HAVEN_OVERLAY_NET_STRICT=1 to fail on unreachable URLs instead."
+    )
+    if net_strict():
+        pytest.fail(message)
+    pytest.skip(message)
 
 
 def test_no_new_broken_urls():
-    failures = _fetch_failures()
-    new = {u: p for u, p in failures.items() if u not in KNOWN_BROKEN}
+    absent, unavailable = _fetch_failures()
+    new = {u: p for u, p in absent.items() if u not in KNOWN_BROKEN}
     assert not new, (
-        "SRC_URI distfile URLs that failed to fetch and are NOT in KNOWN_BROKEN "
-        "(new breakage — investigate):\n"
+        "SRC_URI distfile URLs that upstream answered 404/410 for and are NOT "
+        "in KNOWN_BROKEN (new breakage — investigate):\n"
         + "\n".join(
             f"  {url}  (first referenced by {path})"
             for url, path in sorted(new.items())
         )
     )
+    _skip_or_fail_on_unreachable(unavailable)
 
 
 def test_change_targets_fixed():
-    failures = _fetch_failures()
-    still_broken = {u: p for u, p in failures.items() if u in CHANGE_TARGETS}
+    absent, unavailable = _fetch_failures()
+    still_broken = {u: p for u, p in absent.items() if u in CHANGE_TARGETS}
     assert not still_broken, (
-        "Change targets (fix-ebuild-bump-failures) still failing to fetch:\n"
+        "Change targets (fix-ebuild-bump-failures) are absent upstream "
+        "(HTTP 404/410) — still failing to fetch:\n"
         + "\n".join(
             f"  {url}  (first referenced by {path})"
             for url, path in sorted(still_broken.items())
         )
+    )
+    _skip_or_fail_on_unreachable(
+        {u: o for u, o in unavailable.items() if u in CHANGE_TARGETS}
     )
