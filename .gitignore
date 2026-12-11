@@ -6,3 +6,6 @@ __pycache__/
 
 # Throwaway clones used for upstream PR work (see AGENTS.md)
 /.scratch-*/
+
+# PORTAGE_TMPDIR for scripts/tests/test_ebuild_prepare.py (gitignored scratch)
+/.prepare-probe-tmp/
