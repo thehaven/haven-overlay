@@ -29,7 +29,7 @@ DEPEND="${RDEPEND}
 BDEPEND="virtual/pkgconfig"
 
 PATCHES="
-	"${FILESDIR}/xcp-interface-reconfigure-2.3.2.patch"
+	${FILESDIR}/xcp-interface-reconfigure-2.3.2.patch
 "
 
 CONFIG_CHECK="~NET_CLS_ACT ~NET_CLS_U32 ~NET_SCH_INGRESS ~NET_ACT_POLICE ~IPV6 ~TUN"
