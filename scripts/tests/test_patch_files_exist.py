@@ -9,8 +9,10 @@ patch names (``${FILESDIR}/opencode2-<PV>-*.patch``) that were never added
 when the ebuild was bumped, so all three are unbuildable today.
 
 The 24 entries this guard found on 2026-12-11 are real unbuildable ebuilds,
-but repairing them is a separate change.  A gate that is permanently red is
-a gate that gets ignored or disabled, so the guard ratchets instead: the
+but repairing them is a separate change.  Ten of them (the
+``www-apps/code-server-bin`` versions) were repaired the same day by dropping
+a vestigial ``PATCHES=`` line, leaving 14.  A gate that is permanently red
+is a gate that gets ignored or disabled, so the guard ratchets instead: the
 known-broken entries live in ``patch_files_known_broken.txt`` next to this
 file, and the guard fails only on entries that are NOT in that baseline.  A
 second test fails when a baseline line no longer reproduces, so the baseline
