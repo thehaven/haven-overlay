@@ -51,9 +51,12 @@ RDEPEND="
 
 QA_PREBUILT="usr/bin/opencode2"
 
+# No 2.3.2-bound patch files exist. The 2.3.0-bound ones apply to 2.3.2
+# unchanged (verified with eapply against the 2.3.2 tarball), which means the
+# patched regions did not move between 2.3.0 and 2.3.2.
 PATCHES=(
-	"${FILESDIR}/opencode2-2.3.2-system-node-modules-source.patch"
-	"${FILESDIR}/opencode2-2.3.2-robust-tool-stream-finish.patch"
+	"${FILESDIR}/opencode2-2.3.0-system-node-modules-source.patch"
+	"${FILESDIR}/opencode2-2.3.0-robust-tool-stream-finish.patch"
 )
 
 src_compile() {

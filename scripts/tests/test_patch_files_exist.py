@@ -4,19 +4,28 @@ An ebuild whose ``PATCHES`` array points at a patch file that is not in the
 package's ``files/`` directory cannot build, but nothing in the overlay
 notices: the failure only appears in ``src_prepare`` at emerge time, long
 after the commit that introduced it.  ``dev-util/opencode2-2.3.2``,
-``-2.4.1`` and ``-2.4.2`` are the worked example -- each carries versioned
+``-2.4.1`` and ``-2.4.2`` were the worked example -- each carried versioned
 patch names (``${FILESDIR}/opencode2-<PV>-*.patch``) that were never added
-when the ebuild was bumped, so all three are unbuildable today.
+when the ebuild was bumped, so all three were unbuildable until each entry
+was repointed at a patch file that does exist.
 
-The 24 entries this guard found on 2026-12-11 are real unbuildable ebuilds,
-but repairing them is a separate change.  Ten of them (the
-``www-apps/code-server-bin`` versions) were repaired the same day by dropping
-a vestigial ``PATCHES=`` line, leaving 14.  A gate that is permanently red
-is a gate that gets ignored or disabled, so the guard ratchets instead: the
-known-broken entries live in ``patch_files_known_broken.txt`` next to this
-file, and the guard fails only on entries that are NOT in that baseline.  A
-second test fails when a baseline line no longer reproduces, so the baseline
-cannot rot; a third test keeps the file sorted and duplicate-free.
+The 24 entries this guard found on 2026-12-11 were all real unbuildable
+ebuilds.  Ten of them (the ``www-apps/code-server-bin`` versions) were
+repaired by dropping a vestigial ``PATCHES=`` line.  Thirteen more were
+repaired by repointing the ebuild at a patch file that actually exists: each
+broken entry named a ``${PV}``-bound file that had never been created, while
+an earlier or unversioned file with the same content applied cleanly.  That
+was proved by running ``eapply`` over the real distfile, not by inspection.
+One entry remains: ``app-benchmarks/wrk-4.2.0`` references
+``wrk-4.2.0-r1-makefile.patch``, and the ``wrk-4.1.0`` patch it was copied
+from no longer applies to 4.2.0 (1 of its 4 Makefile hunks fails), so it
+needs a freshly rebased patch rather than a rename.  A gate that is
+permanently red is a gate that gets ignored or disabled, so the guard
+ratchets instead: the known-broken entries live in
+``patch_files_known_broken.txt`` next to this file, and the guard fails only
+on entries that are NOT in that baseline.  A second test fails when a
+baseline line no longer reproduces, so the baseline cannot rot; a third test
+keeps the file sorted and duplicate-free.
 
 Updating the baseline (both steps need no distfile, network or emerge):
 

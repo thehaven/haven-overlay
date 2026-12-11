@@ -19,7 +19,7 @@ BDEPEND="net-libs/nodejs[npm]"
 RDEPEND=">=net-libs/nodejs-20"
 
 PATCHES=(
-	"${FILESDIR}/${P}-opencode-v2-db.patch"
+	"${FILESDIR}/opencode-plugin-quota-opencode-v2-db.patch"
 )
 
 src_compile() {
