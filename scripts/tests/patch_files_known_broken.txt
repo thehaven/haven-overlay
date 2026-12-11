@@ -1,14 +1,1 @@
 app-benchmarks/wrk/wrk-4.2.0.ebuild: app-benchmarks/wrk/files/wrk-4.2.0-r1-makefile.patch
-dev-util/opencode-plugin-quota/opencode-plugin-quota-5.0.3.ebuild: dev-util/opencode-plugin-quota/files/opencode-plugin-quota-5.0.3-opencode-v2-db.patch
-dev-util/opencode-plugin-quota/opencode-plugin-quota-6.0.0.ebuild: dev-util/opencode-plugin-quota/files/opencode-plugin-quota-6.0.0-opencode-v2-db.patch
-dev-util/opencode-plugin-quota/opencode-plugin-quota-6.1.0.ebuild: dev-util/opencode-plugin-quota/files/opencode-plugin-quota-6.1.0-opencode-v2-db.patch
-dev-util/opencode-plugin-quota/opencode-plugin-quota-6.2.0.ebuild: dev-util/opencode-plugin-quota/files/opencode-plugin-quota-6.2.0-opencode-v2-db.patch
-dev-util/opencode-plugin-quota/opencode-plugin-quota-6.2.1.ebuild: dev-util/opencode-plugin-quota/files/opencode-plugin-quota-6.2.1-opencode-v2-db.patch
-dev-util/opencode2/opencode2-2.3.2.ebuild: dev-util/opencode2/files/opencode2-2.3.2-robust-tool-stream-finish.patch
-dev-util/opencode2/opencode2-2.3.2.ebuild: dev-util/opencode2/files/opencode2-2.3.2-system-node-modules-source.patch
-dev-util/opencode2/opencode2-2.4.1.ebuild: dev-util/opencode2/files/opencode2-2.4.1-robust-tool-stream-finish.patch
-dev-util/opencode2/opencode2-2.4.1.ebuild: dev-util/opencode2/files/opencode2-2.4.1-system-node-modules-source.patch
-dev-util/opencode2/opencode2-2.4.2.ebuild: dev-util/opencode2/files/opencode2-2.4.2-robust-tool-stream-finish.patch
-dev-util/opencode2/opencode2-2.4.2.ebuild: dev-util/opencode2/files/opencode2-2.4.2-system-node-modules-source.patch
-sys-libs/libnvidia-container/libnvidia-container-1.20.1.ebuild: sys-libs/libnvidia-container/files/libnvidia-container-1.20.1-fix-makefile.patch
-sys-libs/libnvidia-container/libnvidia-container-1.20.2.ebuild: sys-libs/libnvidia-container/files/libnvidia-container-1.20.2-fix-makefile.patch

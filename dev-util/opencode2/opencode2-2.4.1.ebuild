@@ -52,8 +52,8 @@ RDEPEND="
 QA_PREBUILT="usr/bin/opencode2"
 
 PATCHES=(
-	"${FILESDIR}/opencode2-2.4.1-system-node-modules-source.patch"
-	"${FILESDIR}/opencode2-2.4.1-robust-tool-stream-finish.patch"
+	"${FILESDIR}/${PN}-system-node-modules-source.patch"
+	"${FILESDIR}/${PN}-robust-tool-stream-finish.patch"
 )
 
 src_compile() {
