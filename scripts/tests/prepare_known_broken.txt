@@ -1,0 +1,9 @@
+app-benchmarks/wrk-4.2.0
+dev-db/redis-8.12.1
+dev-db/redis-8.12.2
+dev-nodejs/undici-types-8.14.1
+dev-python/ctranslate2-4.9.2
+dev-util/opencode2-2.4.5
+dev-util/opencode2-2.4.6
+net-im/mattermost-server-12.2.0
+www-apps/podly_pure_podcasts-2.13.0

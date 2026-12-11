@@ -326,6 +326,20 @@ in doubt.
   current findings and review the diff like code. `PATCH_FILES_STRICT=1`
   ignores the baseline and reports every unresolved entry.
 
+- **`ebuild <path> unpack` downloads missing distfiles — it does not fail.**
+  Every text guard in `scripts/tests/` is blind to that, which is how ten
+  `www-apps/code-server-bin` versions shipped unbuildable (2026-12-11): a
+  missing `PATCHES=` file, a renamed upstream path and absent install assets
+  are invisible until a phase actually runs. Run `src_prepare` before trusting
+  an ebuild — `scripts/tests/test_ebuild_prepare.py` does exactly that for
+  every ebuild whose distfile is already on disk, and it neutralises
+  `FETCHCOMMAND` precisely because an unguarded `ebuild ... unpack` will
+  download into `${DISTDIR}` and mutate machine state mid-probe. The same
+  hazard applies to a hand-run probe: point `PORTAGE_TMPDIR` at a throwaway
+  directory and check `git status` afterwards. The guard is opt-in
+  (`PREPARE_PROBE=1`, minutes of runtime), ratchets against
+  `scripts/tests/prepare_known_broken.txt`, and needs no root and no network.
+
 ## Upstream PR work (throwaway clones)
 
 Some overlay work needs a clone of someone else's repository — fixing a
@@ -515,6 +529,20 @@ PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 pytest /var/db/repos/haven-overlay/scripts/test
 # Offline (no distfiles, no network, no emerge); ratchets against the committed
 # baseline, and PATCH_FILES_STRICT=1 ignores the baseline to audit all entries.
 PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 pytest /var/db/repos/haven-overlay/scripts/tests/test_patch_files_exist.py
+
+# Prove every ebuild whose distfile is already in DISTDIR reaches src_install,
+# by running `ebuild <path> clean unpack prepare` for each one. No root, no
+# network (FETCHCOMMAND is neutralised), but it unpacks sources: minutes, so it
+# is opt-in via PREPARE_PROBE=1 and excluded from the default pytest run. It
+# ratchets against scripts/tests/prepare_known_broken.txt; PREPARE_STRICT=1
+# ignores the baseline and reports every failure.
+PREPARE_PROBE=1 PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 pytest /var/db/repos/haven-overlay/scripts/tests/test_ebuild_prepare.py -q
+
+# List what that probe would run, without executing anything.
+python3 /var/db/repos/haven-overlay/scripts/tests/test_ebuild_prepare.py --list
+
+# Regenerate the prepare baseline after an intentional change (review the diff).
+python3 /var/db/repos/haven-overlay/scripts/tests/test_ebuild_prepare.py --write-baseline
 ```
 
 ## Known blockers
