@@ -307,6 +307,25 @@ in doubt.
   4. Auto-downloads are hard-gated host-wide via `OPENCODE_DISABLE_LSP_DOWNLOAD=1`
      in `~/.config/opencode/.env`.
 
+- **Nothing else verifies `PATCHES=`; `scripts/tests/test_patch_files_exist.py`
+  is the only guard.** A bump copies the previous ebuild's `PATCHES` block
+  verbatim, so a patch that is renamed, pruned, or never added under `files/`
+  leaves the ebuild unbuildable with no signal until `src_prepare` at emerge
+  time — `dev-util/opencode2-2.3.2`, `-2.4.1` and `-2.4.2`, five
+  `opencode-plugin-quota` versions, `wrk-4.2.0`, `libnvidia-container-1.20.1`
+  and `-1.20.2`, and every `code-server-bin` version were broken this way when
+  the guard landed (2026-12-11). The test resolves `${FILESDIR}`, `${PN}`,
+  `${P}`, `${PV}`, `${PF}` and `${CATEGORY}` the way Portage does and needs no
+  distfile, network access or emerge. It **ratchets**: those 24 pre-existing
+  entries are recorded in `scripts/tests/patch_files_known_broken.txt`, so the
+  guard fails only on new entries (a permanently red gate gets disabled), and
+  a stale-entry test fails when a baseline line no longer reproduces. Update
+  the baseline in one of two ways: delete the line the stale-entry test names
+  when a breakage is fixed, or run
+  `python3 scripts/tests/test_patch_files_exist.py --write-baseline` to accept
+  current findings and review the diff like code. `PATCH_FILES_STRICT=1`
+  ignores the baseline and reports every unresolved entry.
+
 ## Upstream PR work (throwaway clones)
 
 Some overlay work needs a clone of someone else's repository — fixing a
@@ -488,8 +507,14 @@ sudo /var/db/repos/haven-overlay/scripts/verify-mcp.sh
 # `emerge --pretend` for the install step without filesystem writes.
 sudo /var/db/repos/haven-overlay/scripts/retention-rename.sh [--dry-run|--pretend] <old> <new> ...
 
-# Run ebuild metadata tests
-pytest /var/db/repos/haven-overlay/scripts/tests/
+# Run ebuild metadata tests. PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 skips the
+# hydra_pytest plugin, whose hydra-core/omegaconf mismatch aborts collection.
+PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 pytest /var/db/repos/haven-overlay/scripts/tests/
+
+# Prove every PATCHES= entry names a file in the package's files/ directory.
+# Offline (no distfiles, no network, no emerge); ratchets against the committed
+# baseline, and PATCH_FILES_STRICT=1 ignores the baseline to audit all entries.
+PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 pytest /var/db/repos/haven-overlay/scripts/tests/test_patch_files_exist.py
 ```
 
 ## Known blockers
