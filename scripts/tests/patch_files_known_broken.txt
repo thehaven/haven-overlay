@@ -12,13 +12,3 @@ dev-util/opencode2/opencode2-2.4.2.ebuild: dev-util/opencode2/files/opencode2-2.
 dev-util/opencode2/opencode2-2.4.2.ebuild: dev-util/opencode2/files/opencode2-2.4.2-system-node-modules-source.patch
 sys-libs/libnvidia-container/libnvidia-container-1.20.1.ebuild: sys-libs/libnvidia-container/files/libnvidia-container-1.20.1-fix-makefile.patch
 sys-libs/libnvidia-container/libnvidia-container-1.20.2.ebuild: sys-libs/libnvidia-container/files/libnvidia-container-1.20.2-fix-makefile.patch
-www-apps/code-server-bin/code-server-bin-4.140.0.ebuild: www-apps/code-server-bin/files/code-server-bin-node.patch
-www-apps/code-server-bin/code-server-bin-4.141.0.ebuild: www-apps/code-server-bin/files/code-server-bin-node.patch
-www-apps/code-server-bin/code-server-bin-4.143.1.ebuild: www-apps/code-server-bin/files/code-server-bin-node.patch
-www-apps/code-server-bin/code-server-bin-4.144.0.ebuild: www-apps/code-server-bin/files/code-server-bin-node.patch
-www-apps/code-server-bin/code-server-bin-4.145.0.ebuild: www-apps/code-server-bin/files/code-server-bin-node.patch
-www-apps/code-server-bin/code-server-bin-4.145.2.ebuild: www-apps/code-server-bin/files/code-server-bin-node.patch
-www-apps/code-server-bin/code-server-bin-4.146.0.ebuild: www-apps/code-server-bin/files/code-server-bin-node.patch
-www-apps/code-server-bin/code-server-bin-4.149.0.ebuild: www-apps/code-server-bin/files/code-server-bin-node.patch
-www-apps/code-server-bin/code-server-bin-4.149.1.ebuild: www-apps/code-server-bin/files/code-server-bin-node.patch
-www-apps/code-server-bin/code-server-bin-4.150.0.ebuild: www-apps/code-server-bin/files/code-server-bin-node.patch

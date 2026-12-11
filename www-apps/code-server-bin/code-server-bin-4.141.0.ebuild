@@ -30,8 +30,6 @@ RDEPEND="
 	virtual/krb5
 "
 
-PATCHES=( "${FILESDIR}/${PN}-node.patch" )
-
 DOCS=( README.md ThirdPartyNotices.txt )
 
 QA_PREBUILT="*"
