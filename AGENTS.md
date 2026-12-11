@@ -307,6 +307,17 @@ in doubt.
   4. Auto-downloads are hard-gated host-wide via `OPENCODE_DISABLE_LSP_DOWNLOAD=1`
      in `~/.config/opencode/.env`.
 
+- **Nothing else verifies `PATCHES=`; `scripts/tests/test_patch_files_exist.py`
+  is the only guard.** A bump copies the previous ebuild's `PATCHES` block
+  verbatim, so a patch that is renamed, pruned, or never added under `files/`
+  leaves the ebuild unbuildable with no signal until `src_prepare` at emerge
+  time — `dev-util/opencode2-2.3.2`, `-2.4.1` and `-2.4.2`, five
+  `opencode-plugin-quota` versions, `wrk-4.2.0`, `libnvidia-container-1.20.1`
+  and `-1.20.2`, and every `code-server-bin` version were broken this way when
+  the guard landed (2026-12-11). The test resolves `${FILESDIR}`, `${PN}`,
+  `${P}`, `${PV}`, `${PF}` and `${CATEGORY}` the way Portage does and needs no
+  distfile, network access or emerge.
+
 ## Upstream PR work (throwaway clones)
 
 Some overlay work needs a clone of someone else's repository — fixing a
@@ -490,6 +501,10 @@ sudo /var/db/repos/haven-overlay/scripts/retention-rename.sh [--dry-run|--preten
 
 # Run ebuild metadata tests
 pytest /var/db/repos/haven-overlay/scripts/tests/
+
+# Prove every PATCHES= entry names a file in the package's files/ directory.
+# Offline (no distfiles, no emerge); fails naming the ebuild and missing path.
+pytest /var/db/repos/haven-overlay/scripts/tests/test_patch_files_exist.py
 ```
 
 ## Known blockers
