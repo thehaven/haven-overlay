@@ -1,0 +1,57 @@
+#!/sbin/openrc-run
+# OpenRC init script for code-server-bin.
+#
+# Derived from the OpenRC service upstream publishes in
+# https://github.com/coder/code-server/blob/main/docs/install.md (the Artix
+# Linux section). As upstream notes there, code-server reads its settings from
+# ~/.config/code-server/config.yaml, so no command_args are passed here.
+#
+# The account it runs as, its home directory and any extra dependencies are set
+# in /etc/conf.d/code-server-bin, not here.
+
+name=$RC_SVCNAME
+description="VS Code in the browser (code-server)"
+
+# Fallbacks only: OpenRC sources /etc/conf.d/code-server-bin after this script,
+# so anything set there wins.
+: "${command_user:=code-server:code-server}"
+: "${code_server_home:=/home/code-server}"
+
+command="/usr/bin/code-server-bin"
+command_background="yes"
+pidfile="/run/${RC_SVCNAME}/${RC_SVCNAME}.pid"
+
+extra_commands="report"
+
+depend() {
+	use logger dns
+	need net
+}
+
+start_pre() {
+	checkpath -d --owner "${command_user}" --mode 0755 \
+		"/run/${RC_SVCNAME}" "/var/log/${RC_SVCNAME}"
+
+	# code-server resolves ~/.config/code-server from HOME, and the daemon
+	# would otherwise inherit HOME from the init process.
+	export HOME="${code_server_home}"
+}
+
+start() {
+	default_start
+	report
+}
+
+stop() {
+	default_stop
+	report
+}
+
+status() {
+	default_status
+	report
+}
+
+report() {
+	einfo "Reading configuration from ${code_server_home}/.config/code-server/config.yaml"
+}

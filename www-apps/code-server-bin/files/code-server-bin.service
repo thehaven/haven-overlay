@@ -1,0 +1,25 @@
+# systemd user unit for code-server-bin.
+#
+# Derived from the unit coder ships as ci/build/code-server-user.service
+# (https://github.com/coder/code-server/blob/main/ci/build/code-server-user.service).
+# The only functional change is ExecStart: Gentoo installs the binary as
+# code-server-bin, so /usr/bin/code-server is not on the system.
+#
+# This is a *user* unit (installed under /usr/lib/systemd/user), so it runs as
+# whoever enables it and needs no User=/Group= - enable it per account with:
+#
+#     systemctl --user enable --now code-server-bin
+#
+# code-server reads its own settings from ~/.config/code-server/config.yaml.
+
+[Unit]
+Description=code-server
+After=network.target
+
+[Service]
+Type=exec
+ExecStart=/usr/bin/code-server-bin
+Restart=always
+
+[Install]
+WantedBy=default.target
