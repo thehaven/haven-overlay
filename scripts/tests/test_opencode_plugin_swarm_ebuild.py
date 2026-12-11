@@ -13,6 +13,54 @@ EBUILDS = sorted(PKG_DIR.glob("opencode-plugin-swarm-*.ebuild"))
 METADATA_XML = PKG_DIR / "metadata.xml"
 FILES_DIR = PKG_DIR / "files"
 
+PN = "opencode-plugin-swarm"
+
+
+def portage_vars(ebuild_path: Path) -> tuple[str, str]:
+    """Return (PV, PVR) for an ebuild path; PVR keeps any -rN suffix."""
+    name = ebuild_path.name
+    assert name.startswith(f"{PN}-") and name.endswith(".ebuild"), name
+    pvr = name[len(PN) + 1 : -len(".ebuild")]
+    return re.sub(r"-r\d+$", "", pvr), pvr
+
+
+def expand_portage_vars(raw: str, ebuild_path: Path) -> str:
+    """Expand the path variables Portage exposes to an ebuild.
+
+    ``${P}`` is ``PN-PV`` and excludes the revision suffix; only ``${PF}`` is
+    ``PN-PV-rN``.  Getting this wrong makes a ``-rN`` ebuild look for a
+    revision-suffixed patch file that upstream never names that way.
+    """
+    pv, pvr = portage_vars(ebuild_path)
+    values = {
+        "${FILESDIR}": str(FILES_DIR),
+        "${PF}": f"{PN}-{pvr}",
+        "${P}": f"{PN}-{pv}",
+        "${PN}": PN,
+        "${PV}": pv,
+    }
+    for token, value in values.items():
+        raw = raw.replace(token, value)
+    return raw
+
+
+def patches_entries(text: str) -> list[str]:
+    """Return the words of an ebuild's PATCHES array, quotes and comments removed.
+
+    Comments inside a multi-line array may contain ``#`` and ``)``, so they are
+    stripped before the closing bracket is located; otherwise the list is
+    truncated at the first parenthesised phrase in a comment and the patches
+    after it are never checked.
+    """
+    match = re.search(r"PATCHES=\((.*)", text, re.DOTALL)
+    if not match:
+        return []
+    body = "\n".join(line.split("#", 1)[0] for line in match.group(1).splitlines())
+    closing = body.find(")")
+    if closing != -1:
+        body = body[:closing]
+    return [word.strip("\"'") for word in body.split()]
+
 
 def test_ebuilds_exist():
     assert len(EBUILDS) > 0, "No ebuilds found for dev-util/opencode-plugin-swarm"
@@ -65,36 +113,50 @@ def test_metadata_documents_sandbox_use_flag():
 def test_referenced_patches_and_shims_exist(ebuild_path: Path):
     """Every patch listed in PATCHES and shim in src_install must exist in files/."""
     text = ebuild_path.read_text(encoding="utf-8")
-    pv = re.search(r'opencode-plugin-swarm-(.+?)\.ebuild', ebuild_path.name).group(1)
-    p = f"opencode-plugin-swarm-{pv}"
-    pn = "opencode-plugin-swarm"
-    
+
     # Check PATCHES
-    patches_match = re.search(r'PATCHES=\s*\(\s*(.*?)\s*\)', text, re.DOTALL)
-    if patches_match:
-        raw_patches = patches_match.group(1).split()
-        for raw in raw_patches:
-            resolved = raw.strip('"\'')
-            resolved = resolved.replace("${FILESDIR}", str(FILES_DIR))
-            resolved = resolved.replace("${P}", p)
-            resolved = resolved.replace("${PN}", pn)
-            resolved = resolved.replace("${PV}", pv)
-            patch_file = Path(resolved)
-            assert patch_file.exists(), (
-                f"{ebuild_path.name}: Referenced patch does not exist: {patch_file.name}"
-            )
-            assert patch_file.stat().st_size > 0, (
-                f"{ebuild_path.name}: Patch is empty: {patch_file.name}"
-            )
+    for raw in patches_entries(text):
+        patch_file = Path(expand_portage_vars(raw, ebuild_path))
+        assert patch_file.exists(), (
+            f"{ebuild_path.name}: Referenced patch does not exist: {patch_file.name}"
+        )
+        assert patch_file.stat().st_size > 0, (
+            f"{ebuild_path.name}: Patch is empty: {patch_file.name}"
+        )
 
     # Check newins shims
     newins_matches = re.findall(r'newins\s+"([^"]+)"', text)
     for raw in newins_matches:
-        resolved = raw.replace("${FILESDIR}", str(FILES_DIR))
-        resolved = resolved.replace("${P}", p)
-        resolved = resolved.replace("${PN}", pn)
-        resolved = resolved.replace("${PV}", pv)
+        resolved = expand_portage_vars(raw, ebuild_path)
         shim_file = Path(resolved)
         assert shim_file.exists(), (
             f"{ebuild_path.name}: Referenced shim file does not exist: {shim_file.name}"
         )
+
+
+@pytest.mark.parametrize(
+    ("ebuild_name", "expected_p", "expected_pf"),
+    [
+        ("opencode-plugin-swarm-7.204.8.ebuild", "7.204.8", "7.204.8"),
+        ("opencode-plugin-swarm-7.204.8-r5.ebuild", "7.204.8", "7.204.8-r5"),
+    ],
+)
+def test_expansion_uses_portage_p_semantics(
+    ebuild_name: str, expected_p: str, expected_pf: str
+):
+    """${P} is PN-PV; ${PF} is PN-PV-rN.  Regression test for the -rN false positive."""
+    ebuild_path = PKG_DIR / ebuild_name
+    assert expand_portage_vars("${P}", ebuild_path) == f"{PN}-{expected_p}"
+    assert expand_portage_vars("${PF}", ebuild_path) == f"{PN}-{expected_pf}"
+    assert expand_portage_vars("${PV}", ebuild_path) == expected_p
+    assert portage_vars(ebuild_path)[1] == expected_pf
+
+
+def test_patches_entries_ignores_comments_containing_brackets():
+    """A ')' inside a comment must not truncate the PATCHES list."""
+    text = (PKG_DIR / "opencode-plugin-swarm-7.204.8-r5.ebuild").read_text(
+        encoding="utf-8"
+    )
+    entries = patches_entries(text)
+    assert len(entries) == 5, entries
+    assert any(entry.endswith("-readonly-eval-relax.patch") for entry in entries), entries
