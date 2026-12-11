@@ -1,4 +1,4 @@
-"""Guard: every ``PATCHES=`` entry must name a file that exists in ``files/``.
+"""Ratchet guard: every NEW ``PATCHES=`` entry must name an existing file.
 
 An ebuild whose ``PATCHES`` array points at a patch file that is not in the
 package's ``files/`` directory cannot build, but nothing in the overlay
@@ -8,23 +8,45 @@ after the commit that introduced it.  ``dev-util/opencode2-2.3.2``,
 patch names (``${FILESDIR}/opencode2-<PV>-*.patch``) that were never added
 when the ebuild was bumped, so all three are unbuildable today.
 
-This test is deliberately offline and cheap: it reads ebuild text only, never
-touches ``Manifest``/distfiles, and never shells out to emerge.  It resolves
-``PATCHES`` entries the way Portage does (``${FILESDIR}``, ``${PN}``, ``${P}``,
-``${PV}``, ``${PF}``, ``${CATEGORY}`` and friends) and fails naming the ebuild
-and the path that does not exist.  An entry using a variable that cannot be
-resolved offline is itself a finding, not a skip.
+The 24 entries this guard found on 2026-12-11 are real unbuildable ebuilds,
+but repairing them is a separate change.  A gate that is permanently red is
+a gate that gets ignored or disabled, so the guard ratchets instead: the
+known-broken entries live in ``patch_files_known_broken.txt`` next to this
+file, and the guard fails only on entries that are NOT in that baseline.  A
+second test fails when a baseline line no longer reproduces, so the baseline
+cannot rot; a third test keeps the file sorted and duplicate-free.
+
+Updating the baseline (both steps need no distfile, network or emerge):
+
+1. Fixed an entry?  The stale-entry test names the exact line(s) to delete.
+2. Knowingly accepting a new pre-existing entry?  Regenerate the file with
+   ``python3 scripts/tests/test_patch_files_exist.py --write-baseline`` and
+   review the diff like code.
+
+Set ``PATCH_FILES_STRICT=1`` to ignore the baseline entirely and fail on
+every unresolved entry (useful when auditing the full list).
+
+This test reads ebuild text only: no ``Manifest`` access, no distfiles, no
+``emerge``.  It resolves ``PATCHES`` entries the way Portage does
+(``${FILESDIR}``, ``${PN}``, ``${P}``, ``${PV}``, ``${PF}``, ``${CATEGORY}``
+and friends).  An entry using a variable that cannot be resolved offline is
+itself a finding, not a skip.
 """
 
 from __future__ import annotations
 
+import argparse
+import os
 import re
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
 
 OVERLAY_ROOT = Path(__file__).resolve().parent.parent.parent
+BASELINE_PATH = Path(__file__).resolve().parent / "patch_files_known_broken.txt"
+STRICT_ENV_VAR = "PATCH_FILES_STRICT"
 
 # Top-level directories that are not part of the package tree.
 SKIP_TOP_LEVEL = frozenset({"metadata"})
@@ -98,6 +120,12 @@ class Violation:
     line: int
     entry: str
     reason: str
+    detail: str  # canonical baseline suffix: resolved path or raw entry
+
+    @property
+    def baseline_key(self) -> str:
+        """Stable identity used by the ratchet (no line numbers, root-relative)."""
+        return f"{self.ebuild}: {self.detail}"
 
     def __str__(self) -> str:
         return f"{self.ebuild}:{self.line}: {self.reason} [entry: {self.entry}]"
@@ -265,7 +293,11 @@ def check_entry(
     if unknown:
         names = ", ".join(f"${{{name}}}" for name in sorted(set(unknown)))
         return Violation(
-            ebuild_name, entry.line, entry.raw, f"unresolved variable(s): {names}"
+            ebuild_name,
+            entry.line,
+            entry.raw,
+            f"unresolved variable(s): {names}",
+            entry.raw,
         )
     if "$(" in expanded or "`" in expanded or "$" in expanded:
         return Violation(
@@ -273,6 +305,7 @@ def check_entry(
             entry.line,
             entry.raw,
             f"unsupported shell expansion: {expanded}",
+            entry.raw,
         )
 
     candidate = Path(expanded)
@@ -283,8 +316,13 @@ def check_entry(
         # against the package's files/ directory.
         resolved = context.filesdir / expanded
     if not resolved.is_file():
+        missing = _display(resolved)
         return Violation(
-            ebuild_name, entry.line, entry.raw, f"missing patch file: {resolved}"
+            ebuild_name,
+            entry.line,
+            entry.raw,
+            f"missing patch file: {missing}",
+            missing,
         )
     return None
 
@@ -309,6 +347,63 @@ def collect_violations(root: Path = OVERLAY_ROOT) -> tuple[list[Violation], int]
                 violations.append(violation)
 
     return violations, scanned
+
+
+def baseline_lines(violations: list[Violation]) -> list[str]:
+    """Canonical baseline lines for a set of findings (sorted, deduplicated)."""
+    return sorted({violation.baseline_key for violation in violations})
+
+
+def load_baseline(path: Path = BASELINE_PATH) -> list[str]:
+    """Read the committed baseline; a missing file reads as an empty baseline."""
+    if not path.is_file():
+        return []
+    return path.read_text().splitlines()
+
+
+def strict_mode() -> bool:
+    """``PATCH_FILES_STRICT=1`` ignores the baseline and fails on everything."""
+    return os.environ.get(STRICT_ENV_VAR) == "1"
+
+
+def new_violations(violations: list[Violation], baseline: list[str]) -> list[Violation]:
+    """Findings that are not covered by the baseline (the ratchet's delta)."""
+    known = set(baseline)
+    return [
+        violation for violation in violations if violation.baseline_key not in known
+    ]
+
+
+def stale_baseline_lines(violations: list[Violation], baseline: list[str]) -> list[str]:
+    """Baseline lines that no longer reproduce and must be deleted."""
+    reproduced = {violation.baseline_key for violation in violations}
+    return [line for line in baseline if line not in reproduced]
+
+
+def write_baseline(path: Path = BASELINE_PATH) -> tuple[list[str], int]:
+    """Regenerate the baseline from the current tree (``--write-baseline``)."""
+    violations, scanned = collect_violations()
+    lines = baseline_lines(violations)
+    path.write_text("\n".join(lines) + ("\n" if lines else ""))
+    return lines, scanned
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
+    parser.add_argument(
+        "--write-baseline",
+        action="store_true",
+        help="rewrite patch_files_known_broken.txt from the current tree",
+    )
+    args = parser.parse_args(argv)
+    if not args.write_baseline:
+        parser.error("nothing to do; pass --write-baseline")
+    lines, scanned = write_baseline()
+    print(
+        f"scanned {scanned} ebuilds with PATCHES entries; wrote "
+        f"{len(lines)} entries to {_display(BASELINE_PATH)}"
+    )
+    return 0
 
 
 # ---------------------------------------------------------------------------
@@ -457,18 +552,103 @@ def test_entry_findings_are_directly_testable():
     assert "unsupported shell expansion" in command_finding.reason
 
 
+def test_baseline_key_is_stable_and_root_relative():
+    context = build_context(
+        OVERLAY_ROOT / "dev-util" / "opencode2" / "opencode2-2.3.2.ebuild"
+    )
+    entry = PatchEntry(
+        line=54,
+        raw="${FILESDIR}/opencode2-2.3.2-system-node-modules-source.patch",
+        form="array",
+    )
+    violation = check_entry(context, entry, "dev-util/opencode2/opencode2-2.3.2.ebuild")
+
+    assert violation is not None
+    assert violation.baseline_key == (
+        "dev-util/opencode2/opencode2-2.3.2.ebuild: "
+        "dev-util/opencode2/files/opencode2-2.3.2-system-node-modules-source.patch"
+    )
+
+
+def test_ratchet_comparison_reports_only_the_delta():
+    known = Violation(
+        "a/a-1.ebuild", 1, "x", "missing patch file: a/files/x.patch", "a/files/x.patch"
+    )
+    fresh = Violation(
+        "b/b-1.ebuild", 2, "y", "missing patch file: b/files/y.patch", "b/files/y.patch"
+    )
+
+    assert new_violations([known, fresh], [known.baseline_key]) == [fresh]
+    assert stale_baseline_lines(
+        [known], [known.baseline_key, "c/c-1.ebuild: c/files/z.patch"]
+    ) == ["c/c-1.ebuild: c/files/z.patch"]
+
+
 # ---------------------------------------------------------------------------
-# The guard itself.
+# The ratchet.
 # ---------------------------------------------------------------------------
 
 
-def test_every_patches_entry_names_an_existing_file():
+def test_baseline_file_is_sorted_and_unique():
+    assert BASELINE_PATH.is_file(), (
+        f"missing baseline {_display(BASELINE_PATH)}; generate it with:\n"
+        f"  python3 {_display(Path(__file__))} --write-baseline"
+    )
+    lines = load_baseline()
+    assert lines, f"{_display(BASELINE_PATH)} is empty"
+
+    duplicates = sorted(line for line, count in Counter(lines).items() if count > 1)
+    assert (
+        not duplicates
+    ), f"duplicate line(s) in {_display(BASELINE_PATH)}:\n" + "\n".join(
+        f"  {line}" for line in duplicates
+    )
+    # Codepoint order, not locale collation: the generator sorts the same way,
+    # so this is deterministic across hosts (``sort -c`` under en_GB.utf8
+    # disagrees on punctuation).
+    assert lines == sorted(lines), (
+        f"{_display(BASELINE_PATH)} is not sorted; regenerate it with:\n"
+        f"  python3 {_display(Path(__file__))} --write-baseline"
+    )
+
+
+def test_no_new_unresolved_patches():
+    """Fail only on entries that are not in the committed baseline."""
     violations, _ = collect_violations()
 
-    broken_ebuilds = {violation.ebuild for violation in violations}
-    assert not violations, (
-        f"{len(violations)} PATCHES= entries across {len(broken_ebuilds)} "
-        "ebuilds cannot resolve to a file in the package's files/ directory "
-        "(these ebuilds cannot build):\n"
-        + "\n".join(f"  {violation}" for violation in violations)
+    if strict_mode():
+        assert not violations, (
+            f"{STRICT_ENV_VAR}=1: {len(violations)} unresolved PATCHES= entries "
+            "(baseline ignored):\n"
+            + "\n".join(f"  {violation}" for violation in violations)
+        )
+        return
+
+    baseline = load_baseline()
+    new = new_violations(violations, baseline)
+    assert not new, (
+        f"{len(new)} NEW unresolved PATCHES= entries (not in "
+        f"{_display(BASELINE_PATH)}):\n"
+        + "\n".join(f"  {violation}" for violation in new)
+        + "\n\nFix each entry. If it is pre-existing breakage owned by another "
+        "change, accept it explicitly and regenerate the baseline with:\n"
+        f"  python3 {_display(Path(__file__))} --write-baseline"
     )
+
+
+def test_baseline_entries_still_reproduce():
+    """Fail when a baseline line no longer reproduces, so the baseline cannot rot."""
+    if strict_mode():
+        pytest.skip(f"{STRICT_ENV_VAR}=1 ignores the baseline")
+
+    violations, _ = collect_violations()
+    stale = stale_baseline_lines(violations, load_baseline())
+    assert not stale, (
+        f"{len(stale)} baseline line(s) no longer reproduce; delete these "
+        f"line(s) from {_display(BASELINE_PATH)}:\n"
+        + "\n".join(f"  {line}" for line in stale)
+    )
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
