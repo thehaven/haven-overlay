@@ -15,9 +15,10 @@ LICENSE="MIT"
 SLOT="0"
 KEYWORDS="~amd64"
 
+# Upstream requirement from dev-python/jc-mcp/files/pyproject.toml (SRC_URI empty; every version builds this vendored file): mcp>=1.0.0
 RDEPEND="
 	dev-python/jc[${PYTHON_USEDEP}]
-	>=dev-python/mcp-1.26.1[${PYTHON_USEDEP}]
+	>=dev-python/mcp-1.0.0[${PYTHON_USEDEP}]
 "
 
 RESTRICT="mirror"

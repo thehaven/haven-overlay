@@ -15,11 +15,12 @@ LICENSE="Apache-2.0"
 SLOT="0"
 KEYWORDS="~amd64"
 
+# Upstream pyproject.toml (groq-1.0.0.tar.gz): distro>=1.7.0, <2
 RDEPEND="
 	>=dev-python/httpx-0.27[${PYTHON_USEDEP}]
 	>=dev-python/pydantic-2.0[${PYTHON_USEDEP}]
 	>=dev-python/typing-extensions-4.10[${PYTHON_USEDEP}]
 	>=dev-python/anyio-3.5.0[${PYTHON_USEDEP}]
-	>=dev-python/distro-1.7.0[${PYTHON_USEDEP}]
+	>=dev-python/distro-1.7.0[${PYTHON_USEDEP}] <dev-python/distro-2.0[${PYTHON_USEDEP}]
 	>=dev-python/sniffio-1.1[${PYTHON_USEDEP}]
 "

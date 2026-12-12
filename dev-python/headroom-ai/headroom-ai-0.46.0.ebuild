@@ -39,6 +39,7 @@ src_compile() {
 REQUIRED_USE="${PYTHON_REQUIRED_USE}"
 
 # Core (runtime — needed even without USE flags)
+# Upstream pyproject.toml (headroom-ai-0.46.0.gh.tar.gz): ast-grep-cli>=0.30.0,!=0.44.1 (core); uvicorn>=0.23.0,<1.0 and httpx[http2]>=0.24.0 (proxy extra)
 RDEPEND="
         ${PYTHON_DEPS}
         $(python_gen_cond_dep '
@@ -47,7 +48,7 @@ RDEPEND="
                 >=dev-python/click-8.1.0[${PYTHON_USEDEP}]
                 >=dev-python/rich-13.0.0[${PYTHON_USEDEP}]
                 >=dev-python/opentelemetry-api-1.24.0[${PYTHON_USEDEP}]
-                >=dev-python/ast-grep-cli-0.46.0[${PYTHON_USEDEP}]
+                >=dev-python/ast-grep-cli-0.30.0[${PYTHON_USEDEP}] !=dev-python/ast-grep-cli-0.44.1[${PYTHON_USEDEP}]
                 >=dev-python/litellm-1.83.3[${PYTHON_USEDEP}]
         ')
 "
@@ -61,8 +62,8 @@ RDEPEND+="
                 >=sci-ml/transformers-4.30.0[${PYTHON_SINGLE_USEDEP}]
                 $(python_gen_cond_dep '
                         >=dev-python/fastapi-0.100.0[${PYTHON_USEDEP}]
-                        >=dev-python/uvicorn-0.46.0[${PYTHON_USEDEP}]
-                        >=dev-python/httpx-0.46.0[${PYTHON_USEDEP}]
+                        >=dev-python/uvicorn-0.23.0[${PYTHON_USEDEP}] <dev-python/uvicorn-1.0[${PYTHON_USEDEP}]
+                        >=dev-python/httpx-0.24.0[${PYTHON_USEDEP}]
                         >=dev-python/openai-2.14.0[${PYTHON_USEDEP}]
                         >=dev-python/mcp-1.0.0[${PYTHON_USEDEP}]
                         >=dev-python/zstandard-0.20.0[${PYTHON_USEDEP}]
