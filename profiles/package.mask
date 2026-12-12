@@ -98,4 +98,17 @@ dev-util/opencode-plugin-background-agents
 # kdcokenny/opencode-notify deprecated upstream in favour of native OpenCode V2 terminal notifications and sound settings
 dev-util/opencode-plugin-notify
 
+# SECURITY: upstream exclusion, honoured. Every dev-python/headroom-ai
+# pyproject.toml (0.38.0 through 0.46.0) declares
+# ast-grep-cli>=0.30.0,!=0.44.1, and upstream's own comment on that line in
+# the 0.46.0 tarball states the 0.44.1 PyPI release was a compromised
+# supply-chain build shipping an info-stealer `sg.exe`
+# (Trojan:Win64/Lazy!MTB) alongside the real binary (upstream GH #2332).
+# This is not an independent investigation by us: we hold the exclusion the
+# upstream project already publishes, on the principle that any doubt is
+# enough to exclude. Only 0.44.1 is named, so 0.45.x, 0.50.x and 0.51.x stay
+# installable. Masked rather than deleted: the ebuild stays in the tree so
+# the decision is visible and reversible by dropping this atom.
+=dev-python/ast-grep-cli-0.44.1
+
 
