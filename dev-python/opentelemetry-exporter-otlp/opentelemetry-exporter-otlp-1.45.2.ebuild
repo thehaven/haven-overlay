@@ -16,6 +16,9 @@
 
 EAPI=8
 
+# bump engine: these packages are released in lockstep and must track PV.
+BUMP_LOCKSTEP_PACKAGES="dev-python/opentelemetry-api"
+
 DISTUTILS_USE_PEP517=hatchling
 PYTHON_COMPAT=( python3_{12..15} )
 inherit distutils-r1 pypi

@@ -3,6 +3,9 @@
 
 EAPI=8
 
+# bump engine: these packages are released in lockstep and must track PV.
+BUMP_LOCKSTEP_PACKAGES="dev-python/mcp-types"
+
 DISTUTILS_USE_PEP517=hatchling
 PYTHON_COMPAT=( python3_{12..15} )
 PYPI_PN="mcp"
