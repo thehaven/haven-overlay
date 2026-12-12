@@ -4,7 +4,8 @@
 EAPI=8
 
 DISTUTILS_USE_PEP517=setuptools
-PYTHON_COMPAT=( python3_{12..15} )
+# 3_12 unsatisfiable: dev-python/sphinxcontrib-applehelp is python3_{13..15} only
+PYTHON_COMPAT=( python3_{13..15} )
 
 inherit distutils-r1 pypi
 
