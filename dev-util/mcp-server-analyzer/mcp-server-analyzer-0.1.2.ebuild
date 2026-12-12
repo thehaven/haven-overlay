@@ -18,6 +18,7 @@ python_test() {
 	${EPYTHON} -c "from mcp_server_analyzer.server import main; print('Import successful')" || die "Import test failed"
 }
 
+# Upstream pyproject.toml (mcp_server_analyzer-0.1.2.tar.gz): fastmcp>=0.3.0
 RDEPEND="
 	>=dev-python/fastmcp-0.3.0[${PYTHON_USEDEP}]
 	>=dev-python/pydantic-2.0.0[${PYTHON_USEDEP}]

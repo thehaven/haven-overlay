@@ -14,10 +14,11 @@ LICENSE="BSD"
 SLOT="0"
 KEYWORDS="~amd64"
 
+# Upstream pyproject.toml (flask-3.1.3.tar.gz): jinja2>=3.1.2
 RDEPEND="
 	>=dev-python/blinker-1.9[${PYTHON_USEDEP}]
 	>=dev-python/click-8.1.3[${PYTHON_USEDEP}]
 	>=dev-python/itsdangerous-2.2.0[${PYTHON_USEDEP}]
-	>=dev-python/jinja2-3.1.3[${PYTHON_USEDEP}]
+	>=dev-python/jinja2-3.1.2[${PYTHON_USEDEP}]
 	>=dev-python/werkzeug-3.1.0[${PYTHON_USEDEP}]
 "
