@@ -115,6 +115,7 @@ inherit cargo distutils-r1 pypi
 
 DESCRIPTION="Core functionality for Pydantic validation and serialization"
 HOMEPAGE="https://github.com/pydantic/pydantic-core"
+SRC_URI+=" ${CARGO_CRATE_URIS}"
 
 LICENSE="MIT"
 SLOT="0"
