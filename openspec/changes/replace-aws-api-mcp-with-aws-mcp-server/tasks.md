@@ -1,5 +1,7 @@
 # Tasks
 
+**Parked 2026-12-13** — no file progress since 2026-10-24; resumed only if the AWS API MCP server work is wanted.
+
 Each task states how to verify completion. Groups land their own tests and documentation; groups 6
 and 7 are integration-only. Every verification states what a **negative** result would mean, so a
 passing check is evidence rather than an absence of output.

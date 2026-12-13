@@ -215,7 +215,7 @@ on **2027-01-09**. The mask comment is dated 2026-12-10. The host carries a
 masked installed instance, `dev-python/orjson-3.11.9::gentoo`
 (`/var/db/pkg/dev-python/orjson-3.11.9`).
 
-- [ ] 5.1 Confirm the exposure list by package, not by count. `grep -rl
+- [x] 5.1 Confirm the exposure list by package, not by count. `grep -rl
   'dev-python/orjson' --include='*.ebuild' .` returns **42** files: dspy 5,
   jiter 7, langgraph-api 10 (0.18.2–0.20.2, atom at line 37), langgraph-sdk 10
   (0.4.8–0.4.17), langsmith 10 (0.16.1–0.16.12). Every atom reads
@@ -226,6 +226,18 @@ masked installed instance, `dev-python/orjson-3.11.9::gentoo`
   the five counts must sum to 42. **Negative control:** a count that does not
   sum to 42 means a package was missed or double-counted — reconcile before
   proceeding.
+
+  **Measured 2026-12-13.** `grep -rl 'dev-python/orjson'
+  --include='*.ebuild' . | wc -l` → 42. Split: 5 dspy, 7 jiter, 10
+  langgraph-api, 10 langgraph-sdk, 10 langsmith (sum 42). Ranges: dspy
+  3.3.0–3.5.0, jiter 0.12.0–0.19.0, langgraph-api 0.18.2–0.20.2 (0.19.3 →
+  0.20.1, 0.20.0 absent), langgraph-sdk 0.4.8–0.4.17 (contiguous), langsmith
+  0.16.1–0.16.12 (0.16.5 and 0.16.11 absent). All 42 atoms are
+  `dev-python/orjson[${PYTHON_USEDEP}]`; `sed -n '37p'
+  dev-python/langgraph-api/langgraph-api-0.20.2.ebuild` is the line-37 atom;
+  the seven jiter ebuilds place it on the `RDEPEND="` line (jiter-0.12.0:140,
+  0.14.0:156, 0.15.0:162, 0.16.0:157, 0.17.0:157, 0.18.0:157, 0.19.0:157),
+  the other 35 on an indented line.
 
 - [ ] 5.2 Determine whether ::gentoo replaces orjson before the removal date,
   or whether upstream langgraph/langsmith have released orjson-free versions.
