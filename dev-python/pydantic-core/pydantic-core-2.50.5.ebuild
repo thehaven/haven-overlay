@@ -10,18 +10,21 @@ PYPI_PN="pydantic_core"
 CRATES="
 	ahash@0.8.12
 	aho-corasick@1.1.3
+	arrayvec@0.7.8
 	autocfg@1.3.0
-	base64@0.22.1
+	base64@0.23.1
 	bitflags@2.9.1
 	bitvec@1.0.1
 	bumpalo@3.19.0
-	cc@1.0.101
 	cfg-if@1.0.0
 	displaydoc@0.2.5
 	enum_dispatch@0.3.13
-	form_urlencoded@1.2.1
+	equivalent@1.0.3
+	foldhash@0.2.0
+	form_urlencoded@1.2.2
 	funty@2.0.0
 	getrandom@0.3.3
+	hashbrown@0.17.1
 	heck@0.5.0
 	hex@0.4.3
 	icu_collections@1.5.0
@@ -36,60 +39,56 @@ CRATES="
 	icu_provider_macros@1.5.0
 	idna@1.1.0
 	idna_adapter@1.2.0
-	indoc@2.0.5
+	indexmap@2.14.0
 	itoa@1.0.11
-	jiter@0.11.1
+	jiter@0.19.0
 	js-sys@0.3.77
-	lexical-parse-float@1.0.5
-	lexical-parse-integer@1.0.5
-	lexical-util@1.0.6
-	libc@0.2.155
+	lexical-parse-float@1.0.6
+	lexical-parse-integer@1.0.6
+	lexical-util@1.0.7
+	libc@0.2.185
 	litemap@0.7.3
 	log@0.4.27
+	lru@0.18.5
 	memchr@2.7.4
-	memoffset@0.9.1
 	num-bigint@0.4.6
 	num-integer@0.1.46
 	num-traits@0.2.19
 	once_cell@1.21.3
 	percent-encoding@2.3.2
 	portable-atomic@1.6.0
-	proc-macro2@1.0.86
-	pyo3-build-config@0.26.0
-	pyo3-ffi@0.26.0
-	pyo3-macros-backend@0.26.0
-	pyo3-macros@0.26.0
-	pyo3@0.26.0
-	python3-dll-a@0.2.14
-	quote@1.0.36
+	proc-macro2@1.0.107
+	pyo3-build-config@0.30.1
+	pyo3-ffi@0.30.1
+	pyo3-macros-backend@0.30.1
+	pyo3-macros@0.30.1
+	pyo3@0.30.1
+	quote@1.0.44
 	r-efi@5.2.0
 	radium@0.7.0
-	regex-automata@0.4.13
-	regex-syntax@0.8.5
-	regex@1.12.2
-	rustversion@1.0.17
-	ryu@1.0.18
-	serde@1.0.228
-	serde_core@1.0.228
-	serde_derive@1.0.228
-	serde_json@1.0.145
-	smallvec@1.15.1
-	speedate@0.17.0
+	regex-automata@0.4.18
+	regex-syntax@0.8.11
+	regex@1.13.1
+	serde@1.0.229
+	serde_core@1.0.229
+	serde_derive@1.0.229
+	serde_json@1.0.151
+	smallvec@1.16.2
+	speedate@0.18.0
 	stable_deref_trait@1.2.0
-	static_assertions@1.1.0
-	strum@0.27.2
-	strum_macros@0.27.2
+	strum@0.28.0
+	strum_macros@0.28.0
 	syn@2.0.82
+	syn@3.0.6
 	synstructure@0.13.1
 	tap@1.0.1
-	target-lexicon@0.13.2
+	target-lexicon@0.13.4
 	tinystr@0.7.6
 	unicode-ident@1.0.12
-	unindent@0.2.3
-	url@2.5.4
+	url@2.5.8
 	utf16_iter@1.0.5
 	utf8_iter@1.0.4
-	uuid@1.18.1
+	uuid@1.23.4
 	version_check@0.9.5
 	wasi@0.14.2+wasi-0.2.4
 	wasm-bindgen-backend@0.2.100
@@ -109,12 +108,14 @@ CRATES="
 	zerofrom@0.1.4
 	zerovec-derive@0.10.3
 	zerovec@0.10.4
+	zmij@1.0.6
 "
 
 inherit cargo distutils-r1 pypi
 
 DESCRIPTION="Core functionality for Pydantic validation and serialization"
 HOMEPAGE="https://github.com/pydantic/pydantic-core"
+SRC_URI+=" ${CARGO_CRATE_URIS}"
 
 LICENSE="MIT"
 SLOT="0"
