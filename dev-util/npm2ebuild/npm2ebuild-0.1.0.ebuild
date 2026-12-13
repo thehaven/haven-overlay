@@ -10,7 +10,11 @@ distutils_enable_tests pytest
 
 DESCRIPTION="Professional Node.js to Gentoo Ebuild generator"
 HOMEPAGE="https://gitlab-ee.thehavennet.org.uk/gentoo/npm2ebuild"
-SRC_URI="https://gitlab-ee.thehavennet.org.uk/gentoo/npm2ebuild/-/archive/main/npm2ebuild-main.tar.gz -> ${P}.tar.gz"
+# Pinned to an immutable commit on purpose: the upstream main branch moves, so a
+# branch archive changes content without a version bump and breaks Manifest
+# checksum verification on every push. Advance the SHA deliberately when bumping.
+NPM2EBUILD_COMMIT="75c55ab7781b95c57a38fd02a8c9c08a41e9a907"
+SRC_URI="https://gitlab-ee.thehavennet.org.uk/gentoo/npm2ebuild/-/archive/${NPM2EBUILD_COMMIT}/npm2ebuild-${NPM2EBUILD_COMMIT}.tar.gz -> ${P}.tar.gz"
 
 LICENSE="GPL-2"
 SLOT="0"
@@ -23,4 +27,4 @@ BDEPEND="
 	${RDEPEND}
 "
 
-S="${WORKDIR}/npm2ebuild-main"
+S="${WORKDIR}/npm2ebuild-${NPM2EBUILD_COMMIT}"
