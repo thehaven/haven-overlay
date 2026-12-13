@@ -16,7 +16,7 @@ SLOT="0"
 KEYWORDS="~amd64"
 
 RDEPEND="
-	~dev-python/pydantic-core-2.41.5[${PYTHON_USEDEP}]
+	~dev-python/pydantic-core-2.50.5[${PYTHON_USEDEP}]
 	>=dev-python/typing-extensions-4.14.1[${PYTHON_USEDEP}]
 	>=dev-python/annotated-types-0.6.0[${PYTHON_USEDEP}]
 	>=dev-python/typing-inspection-0.4.2[${PYTHON_USEDEP}]
