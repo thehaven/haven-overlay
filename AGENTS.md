@@ -283,14 +283,17 @@ in doubt.
   (`26.0.0` is `setuptools.build_meta`, `26.0.1` is `flit_core.buildapi`).
   Same class on `phx-class-registry`: 5.1.1 uses poetry, 5.2.1/5.2.2 use
   hatchling. **Always extract `pyproject.toml` from the specific
-  tarball** and grep `build-backend`. Detection: an audit script
-  (`/tmp/opencode/pep517-audit/audit.py`, to be promoted to
-  `scripts/audit_pep517_backend_drift.py` per
-  [`openspec/changes/add-pep517-backend-drift-scan/`](openspec/changes/add-pep517-backend-drift-scan/))
-  scans every `dev-python/*/*.ebuild`, compares against the cached tarball
-  in `/usr/portage-distfiles/`, and reports the canonical
-  `DISTUTILS_USE_PEP517` value via the skill mapping table. `ebuild-updater
-  cleanup scan` should also pick this up (openspec filed).
+  tarball** and grep `build-backend`. Detection:
+  [`scripts/audit_pep517_backend_drift.py`](scripts/audit_pep517_backend_drift.py)
+  scans every `dev-python/*/*.ebuild`, compares against the cached tarball in
+  `/usr/portage-distfiles/`, and reports the canonical `DISTUTILS_USE_PEP517`
+  value via the skill mapping table. It is guarded by
+  [`scripts/tests/test_pep517_backend_drift.py`](scripts/tests/test_pep517_backend_drift.py),
+  a zero-tolerance ratchet: the audit must exit 0, so any new mismatch fails
+  the suite. There is no baseline file for PEP517, and a mismatch cannot be
+  ratcheted away. `ebuild-updater cleanup scan` does **not** yet check PEP517
+  backend drift; that follow-up is tracked in
+  [`openspec/changes/track-upstream-exclusion-followups/`](openspec/changes/track-upstream-exclusion-followups/).
 
 - **LSP server portage convention (`opencode.jsonc`).** All language servers
   used by OpenCode must be packaged in this overlay (under `dev-util/<lsp>`) and
