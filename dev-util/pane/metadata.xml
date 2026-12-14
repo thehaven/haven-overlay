@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE pkgmetadata SYSTEM "https://www.gentoo.org/dtd/metadata.dtd">
+<pkgmetadata>
+	<maintainer type="person">
+		<email>haven@thehavennet.org.uk</email>
+		<name>Haven</name>
+	</maintainer>
+	<longdescription>
+		Pane is a terminal-first manager for coding-agent CLIs: it runs multiple
+		Claude Code sessions side by side, tracks their worktrees and branches,
+		and exposes the runpane protocol for remote and workspace control.
+
+		This is the source-based package. It builds the frontend and Electron
+		main process with pnpm and packages the result with electron-builder,
+		resolving the dependency tree and fetching the Electron runtime at build
+		time. dev-util/pane-bin ships the same release as a prebuilt Debian
+		archive instead; the two install the same files and block each other,
+		so only one may be selected.
+	</longdescription>
+	<upstream>
+		<remote-id type="github">greenfield-inc/Pane</remote-id>
+	</upstream>
+</pkgmetadata>

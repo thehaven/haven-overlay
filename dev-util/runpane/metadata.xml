@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE pkgmetadata SYSTEM "https://www.gentoo.org/dtd/metadata.dtd">
+<pkgmetadata>
+	<maintainer type="person">
+		<email>haven@thehavennet.org.uk</email>
+		<name>Haven</name>
+	</maintainer>
+	<longdescription>
+		runpane is the command line interface for Pane, a desktop workspace for
+		running coding agents side by side. It installs and updates the Pane
+		desktop runtime from upstream release artefacts, and drives a running
+		instance over its local contract: listing and adding repositories,
+		creating and managing panes, reading and sending input to panels,
+		managing sessions, and following events.
+
+		The package ships a self-contained bundled CLI with no runtime npm
+		dependencies; the Pane desktop runtime itself is downloaded on demand
+		rather than packaged here.
+	</longdescription>
+	<upstream>
+		<remote-id type="github">greenfield-inc/Pane</remote-id>
+	</upstream>
+</pkgmetadata>

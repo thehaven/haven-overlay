@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE pkgmetadata SYSTEM "https://www.gentoo.org/dtd/metadata.dtd">
+<pkgmetadata>
+	<maintainer type="person">
+		<email>haven@thehavennet.org.uk</email>
+		<name>Haven</name>
+	</maintainer>
+	<longdescription>
+		Pane is a desktop application for running terminal-first AI coding
+		agents. It keeps each agent session in a real terminal pane, so the
+		CLI tool keeps its own interactive workflow, while the application
+		adds workspace management, session overview and remote access on top
+		(including Windows hosts).
+
+		Pane itself is an Electron application and bundles its own Chromium
+		and Node runtimes. It expects Git to be on PATH and at least one
+		coding-agent CLI to be installed and authenticated. This package
+		ships the prebuilt upstream .deb payload; the companion runpane CLI
+		lives in dev-util/runpane.
+	</longdescription>
+	<upstream>
+		<remote-id type="github">greenfield-inc/Pane</remote-id>
+	</upstream>
+</pkgmetadata>
