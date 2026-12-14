@@ -10,6 +10,7 @@ inherit distutils-r1
 DESCRIPTION="Patched Playwright — Chromium browser automation (anti-detection fork)"
 HOMEPAGE="https://github.com/Kaliiiiiiiiii-Vinyzu/patchright-python"
 SRC_URI="https://github.com/Kaliiiiiiiiii-Vinyzu/patchright-python/archive/v${PV}.tar.gz -> ${P}.tar.gz"
+S="${WORKDIR}/patchright-python-${PV}"
 
 LICENSE="Apache-2.0"
 SLOT="0"
