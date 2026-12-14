@@ -137,6 +137,17 @@ src_install() {
 	doicon -s 1024 usr/share/icons/hicolor/1024x1024/apps/pane.png
 
 	dodoc opt/Pane/LICENSE.electron.txt
+
+	# The deb payload ships no AGPL-3 text — only Electron's and Chromium's
+	# licence files — so nothing in the installed image states the licence the
+	# package is distributed under. Install the full AGPL-3 text copied
+	# verbatim from the ::gentoo licence store (md5
+	# eb1e647870add0502f8f010b19de32af), kept bzip2-compressed in $FILESDIR
+	# because the raw 34 KiB copy trips pkgcheck's 20 KiB per-file
+	# SizeViolation limit. The installed name differs from
+	# LICENSE.electron.txt so the two do not collide.
+	bzcat "${FILESDIR}/LICENSE.AGPL-3.bz2" > "${T}/LICENSE.AGPL-3" || die
+	dodoc "${T}/LICENSE.AGPL-3"
 }
 
 pkg_postinst() {

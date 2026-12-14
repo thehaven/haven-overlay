@@ -219,6 +219,19 @@ src_install() {
 			dodoc "opt/Pane/${docs}"
 		fi
 	done
+
+	# The deb payload carries only Electron's and Chromium's licences, and
+	# upstream's LICENSE is a 1.3 KB AGPL-3 notice that points at the FSF URL
+	# rather than reproducing the licence text. Install both: the notice for
+	# upstream's copyright statement, and the full AGPL-3 text copied verbatim
+	# from the ::gentoo licence store (md5 eb1e647870add0502f8f010b19de32af),
+	# kept bzip2-compressed in $FILESDIR because the raw 34 KiB copy trips
+	# pkgcheck's 20 KiB per-file SizeViolation limit. The installed names
+	# differ from LICENSE.electron.txt so the three files do not collide.
+	# cwd is ${T}/deb here, so the notice is addressed through ${S}.
+	dodoc "${S}/LICENSE"
+	bzcat "${FILESDIR}/LICENSE.AGPL-3.bz2" > "${T}/LICENSE.AGPL-3" || die
+	dodoc "${T}/LICENSE.AGPL-3"
 }
 
 pkg_postinst() {
