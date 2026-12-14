@@ -16,15 +16,27 @@ drops silently — but the register also carries the `cleanup scan` baseline
 measured after that work, the orjson removal deadline, and one stalled change
 that has to be resumed, parked or archived.
 
-## Landed already
+## Captured upstream (committed, unimplemented)
 
-| Task | Document | Location |
-|---|---|---|
-| 1.2 | `add-specifier-fidelity` | `/storage/home/haven/projects/ebuild-updater/openspec/changes/add-specifier-fidelity/` |
-| 1.3 | `fix-narrow-python-compat-justification` | `/storage/home/haven/projects/ebuild-updater/openspec/changes/fix-narrow-python-compat-justification/` |
+| Task | Document | Location | Upstream commit |
+|---|---|---|---|
+| 1.2 | `add-specifier-fidelity` | `/storage/home/haven/projects/ebuild-updater/openspec/changes/add-specifier-fidelity/` | `39f4948` |
+| 1.3 | `fix-narrow-python-compat-justification` | `/storage/home/haven/projects/ebuild-updater/openspec/changes/fix-narrow-python-compat-justification/` | `af8e632` |
 
 Both are dated `2026-12-12` in their own `.openspec.yaml`, and both cite
-`src/ebuild_updater/cleanup.py` line ranges rather than restating the code.
+`src/ebuild_updater/cleanup.py` line ranges rather than restating the code. Both
+were authored on 2026-12-12 but stayed **staged and never committed** until
+2026-12-14, so for two days this register called them landed while no `git`
+command in the upstream repository could show them. The commit column is what
+makes the claim checkable; both still carry every task open, so this register
+records that the documents exist, not that the behaviour is fixed.
+
+This register is not a store for those documents. `openspec list` resolves the
+*nearest* store, so run anywhere under `/var/db/repos/haven-overlay` — including
+`dev-util/ebuild-updater`, which is the packaging directory, not the source tree
+— it lists the overlay's own twelve changes and none of the eight in
+`/storage/home/haven/projects/ebuild-updater`.
+
 `add-specifier-fidelity` is the prerequisite for task 1.1: it carries PEP 508
 specifier sets and markers through the pyproject parse, which is what a drift
 scan needs before it can compare anything at all.
@@ -64,6 +76,13 @@ quoted as one.
 `fix-narrow-python-compat-justification` (task 1.3) is the companion change: it
 keeps a cap that in-tree dependency targets genuinely force from being widened
 away by the automated repair.
+
+That churn is not theoretical. `dev-python/sphinx-click-6.2.0.ebuild` was capped
+at `python3_{13..15}` in `62296456e`, reverted to `python3_{12..15}` by the
+automated cleanup commit `a3442f1e9` the next morning, and re-applied in
+`088808841` once the unsatisfiable `sphinxcontrib-applehelp` atom came back.
+Until 1.3 ships, that cap has to be re-applied after every cleanup run: the
+commit protects it from a working-tree reset, not from the repair.
 
 ### The exclusion-atom regex defect is real but latent
 

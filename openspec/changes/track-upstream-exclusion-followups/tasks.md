@@ -51,30 +51,33 @@ evidence that closed them.
   `dev-python/headroom-ai/headroom-ai-0.38.0.ebuild:51` with that exclusion
   deleted is not diffing.
 
-- [x] 1.2 **Landed** — `add-specifier-fidelity` exists in `ebuild-updater` at
-  `/storage/home/haven/projects/ebuild-updater/openspec/changes/add-specifier-fidelity/`.
+- [x] 1.2 **Committed and pushed, unimplemented** — `add-specifier-fidelity`
+  exists in `ebuild-updater` at
+  `/storage/home/haven/projects/ebuild-updater/openspec/changes/add-specifier-fidelity/`,
+  committed as `39f4948` and pushed to `origin/master` on 2026-12-14.
   It carries PEP 508 specifier sets and markers through the pyproject parse so
   the reader, the RDEPEND writer and the drift check stop silently discarding
   exclusions and upper bounds. It is the prerequisite for task 1.1: until the
   specifiers survive the parse, a drift scan has nothing to compare. [docs]
 
-  **Verification:** `ls
-  /storage/home/haven/projects/ebuild-updater/openspec/changes/add-specifier-fidelity/`
-  lists `README.md` and `tasks.md`; its `.openspec.yaml` records
-  `created: 2026-12-12` and `skip_specs: true`.
+  **Verification:** `git -C /storage/home/haven/projects/ebuild-updater log
+  --oneline -1 39f4948` resolves, and `openspec list` run *in that repository*
+  lists `add-specifier-fidelity` with 0 of 29 tasks ticked.
 
-- [x] 1.3 **Landed** — `fix-narrow-python-compat-justification` exists in the
-  same repo at
-  `/storage/home/haven/projects/ebuild-updater/openspec/changes/fix-narrow-python-compat-justification/`.
+- [x] 1.3 **Committed and pushed, unimplemented** —
+  `fix-narrow-python-compat-justification` exists in the same repo at
+  `/storage/home/haven/projects/ebuild-updater/openspec/changes/fix-narrow-python-compat-justification/`,
+  committed as `af8e632` and pushed to `origin/master` on 2026-12-14.
   It stops `cleanup run` widening a `PYTHON_COMPAT` cap that in-tree dependency
   targets genuinely force, deriving the justification from tree data instead of
   rewriting every narrow range unconditionally. It is why task 2.2's 3 findings
   cannot be assumed to be defects. [docs]
 
-  **Verification:** `ls
-  /storage/home/haven/projects/ebuild-updater/openspec/changes/fix-narrow-python-compat-justification/`
-  lists `README.md` and `tasks.md`; its `.openspec.yaml` records
-  `created: 2026-12-12`.
+  **Verification:** `git -C /storage/home/haven/projects/ebuild-updater log
+  --oneline -1 af8e632` resolves, and `openspec list` run in that repository
+  lists the change with 0 of 29 tasks ticked. `openspec list` run anywhere under
+  `/var/db/repos/haven-overlay` resolves the overlay's own store and will not
+  list it.
 
 ## 2. Record the measured `cleanup scan` baseline [scan]
 
