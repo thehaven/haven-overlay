@@ -1,7 +1,8 @@
 _schema = 1
-# v2 is a tags-only beta line (no GitHub releases yet). Exclude the
-# vscode-* tags and prerelease-suffixed tags; v1.x tags are allowed
-# through but sort below the v2 line, so the max tag stays on v2.
+# v2 publishes GitHub releases as well (from v2.2.0 onward), but use_max_tag
+# still selects the highest v2 tag. Exclude the vscode-* tags and
+# prerelease-suffixed tags; v1.x tags are allowed through but sort below
+# the v2 line, so the max tag stays on v2.
 source = "github"
 github = "anomalyco/opencode"
 use_max_tag = true

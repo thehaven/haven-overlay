@@ -1,8 +1,11 @@
 _schema = 1
-# Same policy as dev-util/opencode: v1.x ships release assets, v2.x is
-# tags-only beta (packaged as dev-util/opencode2). use_latest_release
-# keeps this package on the stable v1 releases.
+# Upstream now publishes the v2 line as GitHub releases too (v2.2.0 onward,
+# 2026-10-27), so use_latest_release resolves to v2, which is packaged
+# separately as dev-util/opencode2. This package tracks the frozen v1 line.
+# nvchecker applies exclude_regex with re.fullmatch to the raw tag name
+# (prefix is stripped later), so v2 tags must match in full.
 source = "github"
 github = "anomalyco/opencode"
-use_latest_release = true
+use_max_tag = true
 prefix = "v"
+exclude_regex = 'v2\..*|vscode-.*|.*-(alpha|beta|rc|dev|preview|nightly|canary|snapshot).*'

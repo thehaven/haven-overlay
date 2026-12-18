@@ -3,7 +3,10 @@
 
 EAPI=8
 
-BUN_SLOT="1.3"
+# Upstream package.json sets "packageManager": "bun@1.4.4", and
+# packages/script/src/index.ts throws unless bun satisfies ^1.4.4.
+BUN_SLOT="1.4"
+BUN_MIN_VERSION="1.4.4"
 
 inherit bun
 
