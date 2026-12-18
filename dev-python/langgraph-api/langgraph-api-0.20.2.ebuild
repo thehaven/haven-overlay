@@ -15,9 +15,13 @@ LICENSE="Elastic-2.0"
 SLOT="0"
 KEYWORDS="~amd64"
 
+# dev-python/opentelemetry-exporter-prometheus is not packaged in ::gentoo or
+# this overlay; langgraph_api imports it lazily inside try/except and logs
+# "disabled" when it is absent.
 RDEPEND="
 	dev-python/anyio[${PYTHON_USEDEP}]
 	dev-python/cloudpickle[${PYTHON_USEDEP}]
+	dev-python/croniter[${PYTHON_USEDEP}]
 	dev-python/cryptography[${PYTHON_USEDEP}]
 	dev-python/grpcio-health-checking[${PYTHON_USEDEP}]
 	dev-python/grpcio-tools[${PYTHON_USEDEP}]
@@ -26,15 +30,19 @@ RDEPEND="
 	dev-python/httpx[${PYTHON_USEDEP}]
 	dev-python/jsonschema-rs[${PYTHON_USEDEP}]
 	dev-python/langchain-core[${PYTHON_USEDEP}]
+	dev-python/langchain-protocol[${PYTHON_USEDEP}]
 	dev-python/langgraph-checkpoint[${PYTHON_USEDEP}]
 	dev-python/langgraph-runtime-inmem[${PYTHON_USEDEP}]
 	dev-python/langgraph-sdk[${PYTHON_USEDEP}]
 	dev-python/langgraph[${PYTHON_USEDEP}]
 	dev-python/langsmith[${PYTHON_USEDEP}]
+	dev-python/mcp[${PYTHON_USEDEP}]
+	dev-python/meteorjson[${PYTHON_USEDEP}]
 	dev-python/opentelemetry-api[${PYTHON_USEDEP}]
 	dev-python/opentelemetry-exporter-otlp-proto-http[${PYTHON_USEDEP}]
 	dev-python/opentelemetry-sdk[${PYTHON_USEDEP}]
-	dev-python/orjson[${PYTHON_USEDEP}]
+	dev-python/packaging[${PYTHON_USEDEP}]
+	dev-python/prometheus-client[${PYTHON_USEDEP}]
 	dev-python/protobuf[${PYTHON_USEDEP}]
 	dev-python/pyjwt[${PYTHON_USEDEP}]
 	dev-python/sse-starlette[${PYTHON_USEDEP}]
@@ -46,6 +54,7 @@ RDEPEND="
 	dev-python/uvicorn[${PYTHON_USEDEP}]
 	dev-python/uvloop[${PYTHON_USEDEP}]
 	dev-python/watchfiles[${PYTHON_USEDEP}]
+	dev-python/websockets[${PYTHON_USEDEP}]
 	dev-python/zstandard[${PYTHON_USEDEP}]
 "
 

@@ -23,10 +23,13 @@ RESTRICT="test"
 # package satisfies it). litellm capped at <1.92 because the overlay's
 # 1.92+ ebuilds declare a poetry backend while upstream is maturin
 # (build failure).
+# Upstream requires and imports orjson, which is masked in ::gentoo
+# (RCE, bug #988247). src_prepare rewrites the imports to use
+# dev-python/meteorjson, an API-compatible fork of orjson 3.13.0.
 RDEPEND="
 	>=dev-python/openai-1.66.2[${PYTHON_USEDEP}]
 	>=dev-python/regex-2023.10.3[${PYTHON_USEDEP}]
-	dev-python/orjson[${PYTHON_USEDEP}]
+	>=dev-python/meteorjson-3.13.0[${PYTHON_USEDEP}]
 	>=dev-python/tqdm-4.66.1[${PYTHON_USEDEP}]
 	>=dev-python/requests-2.31.0[${PYTHON_USEDEP}]
 	>=dev-python/pydantic-2.0[${PYTHON_USEDEP}]
@@ -40,3 +43,11 @@ RDEPEND="
 	>=dev-python/cloudpickle-3.1.2[${PYTHON_USEDEP}]
 	=dev-python/gepa-0.1.1-r0[${PYTHON_USEDEP}]
 "
+
+src_prepare() {
+	distutils-r1_src_prepare
+
+	# Rewrite the direct orjson imports to the API-compatible meteorjson.
+	find "${S}"/dspy -type f -name '*.py' -exec \
+		sed -i -e 's/^import orjson$/import meteorjson as orjson/' {} + || die
+}

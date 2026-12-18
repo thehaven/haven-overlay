@@ -16,6 +16,10 @@ SLOT="0"
 KEYWORDS="~amd64"
 
 RDEPEND="
-	dev-python/httpx[${PYTHON_USEDEP}]
-	dev-python/orjson[${PYTHON_USEDEP}]
+	>=dev-python/httpx-0.25.2[${PYTHON_USEDEP}]
+	>=dev-python/langchain-core-1.4.0[${PYTHON_USEDEP}]
+	<dev-python/langchain-core-2[${PYTHON_USEDEP}]
+	>=dev-python/langchain-protocol-0.0.15[${PYTHON_USEDEP}]
+	>=dev-python/meteorjson-3.13.0[${PYTHON_USEDEP}]
+	>=dev-python/websockets-14[${PYTHON_USEDEP}]
 "

@@ -153,8 +153,6 @@ SLOT="0"
 KEYWORDS="~amd64"
 RESTRICT="test" # requires nodejs
 
-RDEPEND="dev-python/orjson[${PYTHON_USEDEP}]
-	dev-python/ujson[${PYTHON_USEDEP}]"
 BDEPEND="dev-util/maturin[${PYTHON_USEDEP}]"
 
 QA_FLAGS_IGNORED="usr/lib/python.*/site-packages/jiter/jiter.*.so"
